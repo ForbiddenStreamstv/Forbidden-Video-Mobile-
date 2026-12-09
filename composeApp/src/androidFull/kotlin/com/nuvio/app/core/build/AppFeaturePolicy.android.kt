@@ -2,8 +2,8 @@ package com.nuvio.app.core.build
 
 actual object AppFeaturePolicy {
     actual val pluginsEnabled: Boolean = true
-    actual val supportersContributorsPageEnabled: Boolean = true
-    actual val donationActionsEnabled: Boolean = true
+    actual val supportersContributorsPageEnabled: Boolean = false
+    actual val donationActionsEnabled: Boolean = false
     actual val donationProgressEnabled: Boolean = false
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false
@@ -16,5 +16,5 @@ actual object AppFeaturePolicy {
     actual val imdbRatingLogoEnabled: Boolean = true
     actual val mediaPlaybackForegroundServiceEnabled: Boolean = true
     actual val downloadForegroundServiceEnabled: Boolean = true
-    actual val customServerConnectionsEnabled: Boolean = true
+    actual val customServerConnectionsEnabled: Boolean = false
 }

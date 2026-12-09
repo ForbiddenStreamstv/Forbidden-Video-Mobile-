@@ -25,8 +25,8 @@ import nuvio.composeapp.generated.resources.jetbrains_sans_regular
 import nuvio.composeapp.generated.resources.jetbrains_sans_semibold
 import org.jetbrains.compose.resources.Font
 
-val LocalAppTheme = staticCompositionLocalOf { AppTheme.WHITE }
-val LocalThemePalette = staticCompositionLocalOf { ThemeColors.White }
+val LocalAppTheme = staticCompositionLocalOf { AppTheme.EMERALD }
+val LocalThemePalette = staticCompositionLocalOf { ThemeColors.Emerald }
 
 val MaterialTheme.themePalette: ThemeColorPalette
     @Composable
@@ -53,8 +53,8 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
     surface = palette.backgroundElevated,
     onSurface = Color(0xFFF5F7F8),
     surfaceVariant = palette.backgroundCard,
-    onSurfaceVariant = Color(0xFF969CA3),
-    outline = Color(0xFF252A2A),
+    onSurfaceVariant = Color(0xFF9AA890),
+    outline = Color(0xFF2A3520),
     error = Color(0xFFE36A8A),
     onError = Color(0xFFFCE5EC),
 )

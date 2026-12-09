@@ -85,22 +85,23 @@ private fun AccountSettingsBody(
 
             when (val state = authState) {
                 is AuthState.Authenticated -> {
+                    // Forbidden Video: the forbiddentv.com account (same as the TV app).
                     AccountInfoRow(
                         label = stringResource(Res.string.settings_account_status),
-                        value = if (state.isAnonymous) {
-                            stringResource(Res.string.settings_account_status_anonymous)
-                        } else {
-                            stringResource(Res.string.settings_account_status_signed_in)
-                        },
+                        value = stringResource(Res.string.settings_account_status_signed_in),
                         valueColor = MaterialTheme.colorScheme.primary,
                     )
-                    state.email?.takeUnless { state.isAnonymous }?.let { email ->
-                        Spacer(modifier = Modifier.height(8.dp))
-                        AccountInfoRow(
-                            label = stringResource(Res.string.settings_account_email),
-                            value = email,
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AccountInfoRow(
+                        label = "Username",
+                        value = state.email ?: "",
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Addons, profiles and watch progress are shared with your TV through forbiddentv.com.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 else -> {
                     Text(

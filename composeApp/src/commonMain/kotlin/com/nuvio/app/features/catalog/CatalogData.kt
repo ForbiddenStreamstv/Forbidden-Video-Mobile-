@@ -92,7 +92,11 @@ suspend fun fetchCatalogPage(
     val parsed = HomeCatalogParser.parseCatalogResponse(
         payload = payload,
         maxItems = maxItems,
-    )
+    ).let { result ->
+        // Kids profiles: only titles rated for the child's age group (unrated ones are hidden).
+        val kidsAge = com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() ?: return@let result
+        result.copy(items = result.items.filter { com.nuvio.app.core.fvaccount.ForbiddenKids.isAllowed(it.ageRating, kidsAge) })
+    }
     val nextSkip = if (parsed.rawItemCount > 0) {
         (skip ?: 0) + parsed.rawItemCount
     } else {
@@ -183,17 +187,26 @@ internal fun buildCatalogUrl(
     search: String?,
     skip: Int?,
 ): String {
+    // Forbidden Video kids profiles: catalogs come from the website, filtered by the child's age group.
+    val kidsAge = com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge()
+    val (finalManifest, finalCatalog) =
+        if (kidsAge != null && search.isNullOrBlank() && (type == "movie" || type == "series")) {
+            com.nuvio.app.core.fvaccount.ForbiddenKids.kidsCatalogFor(manifestUrl, type, catalogId)
+        } else {
+            manifestUrl to catalogId
+        }
     val extraParts = buildList {
         if (!search.isNullOrBlank()) add("search=${search.encodeCatalogExtra()}")
         if (!genre.isNullOrBlank()) add("genre=${genre.encodeCatalogExtra()}")
         if (skip != null && skip > 0) add("skip=$skip")
+        if (kidsAge != null && com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(finalManifest)) add("age=$kidsAge")
     }
 
     return buildAddonResourceUrl(
-        manifestUrl = manifestUrl,
+        manifestUrl = finalManifest,
         resource = "catalog",
         type = type,
-        id = catalogId,
+        id = finalCatalog,
         extraPathSegment = extraParts.joinToString(separator = "&").ifBlank { null },
     )
 }

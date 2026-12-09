@@ -144,6 +144,7 @@ object ForbiddenSync {
                 ?: return
             lastRemoteProfiles = list.mapNotNull { it as? JsonObject }
                 .mapNotNull { o -> o["id"]?.jsonPrimitive?.intOrNull?.let { it to o } }.toMap()
+            val remoteAges = lastRemoteProfiles.mapNotNull { (id, o) -> o.int("kidsAge")?.let { id to it } }.toMap()
             if (neverSynced || (remoteChanged && !localChanged)) {
                 val payloads = lastRemoteProfiles.values.sortedBy { it["id"]!!.jsonPrimitive.intOrNull ?: 0 }.map { o ->
                     ProfilePushPayload(
@@ -159,6 +160,7 @@ object ForbiddenSync {
                     )
                 }
                 if (payloads.isNotEmpty()) ProfileRepository.pushProfiles(payloads)
+                ForbiddenKids.saveAges(remoteAges)
                 state["h:$PROFILES"] = fnv(profilesSignature())
                 state["r:$PROFILES"] = remoteHash
                 return
@@ -180,8 +182,10 @@ object ForbiddenSync {
                         p.avatarUrl?.let { put("avatarUrl", it) }
                         p.profileBackgroundId?.let { put("profileBackgroundId", it) }
                         p.profileBackgroundUrl?.let { put("profileBackgroundUrl", it) }
-                        // Kids ages are set on the TV; keep them.
-                        old?.get("kidsAge")?.let { if (it !is JsonNull) put("kidsAge", it) }
+                        // Kids age group (set on the TV or this phone).
+                        val age = ForbiddenKids.loadAges()[p.profileIndex]
+                        if (age != null) put("kidsAge", age)
+                        else if (old != null && ForbiddenKids.loadAges().isEmpty()) old["kidsAge"]?.let { if (it !is JsonNull) put("kidsAge", it) }
                     })
                 }
             }
@@ -197,7 +201,7 @@ object ForbiddenSync {
     private fun profilesSignature(): String =
         ProfileRepository.state.value.profiles.sortedBy { it.profileIndex }.joinToString("|") { p ->
             listOf(p.profileIndex, p.name, p.avatarColorHex, p.avatarId, p.avatarUrl, p.usesPrimaryAddons,
-                p.profileBackgroundId, p.profileBackgroundUrl).joinToString(",")
+                p.profileBackgroundId, p.profileBackgroundUrl, ForbiddenKids.loadAges()[p.profileIndex]).joinToString(",")
         }
 
     // ---- watch progress (active profile) ----

@@ -16,6 +16,9 @@ data class ThemeColorPalette(
     val backgroundCard: Color = Color(0xFF242424),
 )
 
+/** Forbidden Video: always the TV app's slime green, like the TV app. */
+private const val FORBIDDEN_ALWAYS_SLIME = true
+
 object ThemeColors {
 
     val Gold = ThemeColorPalette(
@@ -127,15 +130,19 @@ object ThemeColors {
         backgroundCard = Color(0xFF1F1A24),
     )
 
+    // Forbidden Video: the TV app's "Slime" green on near-black swamp backgrounds.
     val Emerald = ThemeColorPalette(
-        secondary = Color(0xFF43A047),
-        secondaryVariant = Color(0xFF2E7D32),
-        nativeAccentHex = "#43A047",
-        focusRing = Color(0xFF66BB6A),
-        focusBackground = Color(0xFF1A3D1E),
-        background = Color(0xFF0D0D0D),
-        backgroundElevated = Color(0xFF1A1A1A),
-        backgroundCard = Color(0xFF1A241A),
+        secondary = Color(0xFF7BC13A),
+        secondaryVariant = Color(0xFF5E8F2A),
+        accentGradient = listOf(Color(0xFF5FEA2B), Color(0xFF7BC13A), Color(0xFF6B8E23)),
+        nativeAccentHex = "#7BC13A",
+        onSecondary = Color(0xFF0A0D08),
+        onSecondaryVariant = Color(0xFF0A0D08),
+        focusRing = Color(0xFF9BE05A),
+        focusBackground = Color(0xFF1F2A14),
+        background = Color(0xFF0A0D08),
+        backgroundElevated = Color(0xFF141A10),
+        backgroundCard = Color(0xFF1A2214),
     )
 
     val Amber = ThemeColorPalette(
@@ -176,7 +183,7 @@ object ThemeColors {
     fun getColorPalette(
         theme: AppTheme,
         customColors: CustomThemeColors = CustomThemeColors.Default,
-    ): ThemeColorPalette = when (theme) {
+    ): ThemeColorPalette = if (FORBIDDEN_ALWAYS_SLIME) Emerald else when (theme) {
         AppTheme.CUSTOM -> customColors.toColorPalette()
         AppTheme.GOLD -> Gold
         AppTheme.JADE -> Jade
