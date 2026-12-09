@@ -21,7 +21,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.concurrent.Volatile
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Forbidden Video: the live part of a watch party (play/pause/seek, chat, who is online) over a
@@ -146,7 +145,7 @@ internal class PartyChannel(
 
         private val http: HttpClient by lazy {
             createApiHttpClient().config {
-                install(WebSockets) { pingInterval = 20.seconds }
+                install(WebSockets) { pingIntervalMillis = 20_000L }
             }
         }
     }
