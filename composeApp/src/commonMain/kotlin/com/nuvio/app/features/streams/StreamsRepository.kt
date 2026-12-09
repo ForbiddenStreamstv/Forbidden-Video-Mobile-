@@ -382,7 +382,10 @@ object StreamsRepository {
 
             fun presentStreamGroup(group: AddonStreamGroup): AddonStreamGroup {
                 // Results held from earlier predate releases tried since: label and arrange them again.
-                val arrangedGroup = UsenetPlayback.arrangeOutcomes(group)
+                // Forbidden Video: sources already found unplayable (RAR only etc.) are left out.
+                val arrangedGroup = UsenetPlayback.arrangeOutcomes(
+                    group.copy(streams = group.streams.filterNot(UnplayableSources::isRemembered)),
+                )
                 val badgeGroup = StreamBadgePresentation.apply(
                     groups = listOf(arrangedGroup),
                     rules = streamBadgeRules,
@@ -559,6 +562,16 @@ object StreamsRepository {
                 autoPlayCandidates = emptyList(),
                 isDirectAutoPlayFlow = false,
                 showDirectAutoPlayOverlay = false,
+            )
+        }
+    }
+
+    /** Forbidden Video: drop a source that turned out unplayable from the list on screen. */
+    fun removeUnplayable(stream: StreamItem) {
+        _uiState.update { current ->
+            current.copy(
+                groups = current.groups.map { g -> if (stream in g.streams) g.copy(streams = g.streams - stream) else g },
+                autoPlayCandidates = current.autoPlayCandidates - stream,
             )
         }
     }

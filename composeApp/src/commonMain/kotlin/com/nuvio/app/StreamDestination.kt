@@ -45,6 +45,7 @@ import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.streams.StreamsRepository
+import com.nuvio.app.features.streams.UnplayableSources
 import com.nuvio.app.features.streams.StreamsScreen
 import com.nuvio.app.features.streams.shouldShowAutoPlayLoading
 import com.nuvio.app.features.streams.shouldUseLandscapeAutoPlayLoading
@@ -620,6 +621,28 @@ internal fun StreamDestination(
             StreamsRepository.skipAutoPlayStream(selectedStream)
             return@LaunchedEffect
         }
+        // Forbidden Video: a debrid link that only leads to an addon error video is skipped.
+        if (UnplayableSources.shouldCheck(sourceUrl)) {
+            StreamsRepository.setOverlayVisible(true, "Checking source…")
+            val check = UnplayableSources.check(sourceUrl, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request))
+            when (check.outcome) {
+                UnplayableSources.Outcome.Broken, UnplayableSources.Outcome.NotReady -> {
+                    if (check.outcome == UnplayableSources.Outcome.Broken) UnplayableSources.remember(selectedStream)
+                    StreamsRepository.removeUnplayable(selectedStream)
+                    if (!StreamsRepository.skipAutoPlayStream(selectedStream)) {
+                        NuvioToastController.show("None of the sources could be played. Try another addon.")
+                    }
+                    return@LaunchedEffect
+                }
+                UnplayableSources.Outcome.AccountProblem -> {
+                    check.message?.let { NuvioToastController.show(it) }
+                    StreamsRepository.consumeAutoPlay()
+                    StreamsRepository.setOverlayVisible(false)
+                    return@LaunchedEffect
+                }
+                UnplayableSources.Outcome.Playable -> Unit
+            }
+        }
         autoPlayHandled = true
         val serverResumeMs = serverResumePositionMs(stream)
         // An engine link ends with its session, so it is never kept for reuse.
@@ -738,6 +761,7 @@ internal fun StreamDestination(
         forceExternal: Boolean,
         forceInternal: Boolean,
         saveForReuse: Boolean = true,
+        sourceChecked: Boolean = false,
     ) {
         if (stream.needsUsenetPreparation) {
             if (preparingServerStream) return
@@ -881,6 +905,53 @@ internal fun StreamDestination(
             return
         }
         val sourceUrl = stream.playableDirectUrl ?: return
+        // Forbidden Video: check debrid links first; one that only leads to an addon error video
+        // (e.g. "only rar is available") is hidden and the next source is opened instead.
+        if (!sourceChecked && UnplayableSources.shouldCheck(sourceUrl)) {
+            if (resolvingDebridStream) return
+            streamRouteScope.launch {
+                resolvingDebridStream = true
+                val check = try {
+                    UnplayableSources.check(sourceUrl, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request))
+                } finally {
+                    resolvingDebridStream = false
+                }
+                when (check.outcome) {
+                    UnplayableSources.Outcome.Playable -> openSelectedStream(
+                        stream = stream,
+                        resolvedResumePositionMs = resolvedResumePositionMs,
+                        resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                        forceExternal = forceExternal,
+                        forceInternal = forceInternal,
+                        saveForReuse = saveForReuse,
+                        sourceChecked = true,
+                    )
+                    UnplayableSources.Outcome.AccountProblem -> check.message?.let { NuvioToastController.show(it) }
+                    else -> {
+                        if (check.outcome == UnplayableSources.Outcome.Broken) UnplayableSources.remember(stream)
+                        val list = streamsUiState.allStreams
+                        val at = list.indexOf(stream)
+                        StreamsRepository.removeUnplayable(stream)
+                        val next = (list.drop(at + 1) + list.take(maxOf(at, 0)))
+                            .firstOrNull { it != stream && !UnplayableSources.isRemembered(it) && it.playableDirectUrl != null }
+                        if (next == null) {
+                            NuvioToastController.show("That source can't be played, and there are no other sources to try.")
+                        } else {
+                            check.message?.let { NuvioToastController.show(it) }
+                            openSelectedStream(
+                                stream = next,
+                                resolvedResumePositionMs = resolvedResumePositionMs,
+                                resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                                forceExternal = forceExternal,
+                                forceInternal = forceInternal,
+                                saveForReuse = saveForReuse,
+                            )
+                        }
+                    }
+                }
+            }
+            return
+        }
         if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
