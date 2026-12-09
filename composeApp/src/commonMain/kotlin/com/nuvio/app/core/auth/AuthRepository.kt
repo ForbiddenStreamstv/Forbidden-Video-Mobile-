@@ -122,11 +122,15 @@ object AuthRepository {
                     com.nuvio.app.features.profiles.ProfileRepository.clearInMemory()
                 }
                 fv.putString("last_account", name)
+                // The account's saved copy (profile names, avatars, kids ages …) always wins at sign-in.
+                com.nuvio.app.core.fvaccount.ForbiddenSync.forgetSyncState()
+                com.nuvio.app.core.fvaccount.ForbiddenSync.restoring.value = true
                 AuthStorage.saveAnonymousUserId(fvUserId(name))
                 AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
                 _state.value = AuthState.Authenticated(userId = fvUserId(name), email = name, isAnonymous = true)
                 // Bring this account's addons and profiles over (shared with the TV app).
-                runCatching { com.nuvio.app.core.fvaccount.ForbiddenSync.afterSignIn() }
+                // Runs on the sync's own scope, so it finishes even after the sign-in screen closes.
+                com.nuvio.app.core.fvaccount.ForbiddenSync.restoreAfterSignIn()
                 Unit
             }
             .onFailure { e ->

@@ -63,6 +63,9 @@ object ForbiddenSync {
     private const val RECENT_LIMIT = 200
     private const val INTERVAL_MS = 5 * 60 * 1000L
 
+    /** True right after signing in, until the account's profiles have been loaded. */
+    val restoring = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** The TV's profile list as last seen, to keep fields this app doesn't use (kids ages). */
     private var lastRemoteProfiles: Map<Int, JsonObject> = emptyMap()
 
@@ -81,6 +84,19 @@ object ForbiddenSync {
 
     fun requestSync() {
         scope.launch { runCatching { syncNow() }.onFailure { log.w(it) { "Sync failed" } } }
+    }
+
+    /** Right after signing in: pull the account's profiles etc., then keep syncing. */
+    fun restoreAfterSignIn() {
+        restoring.value = true
+        scope.launch {
+            try {
+                runCatching { syncNow() }.onFailure { log.w(it) { "Sync after sign-in failed" } }
+            } finally {
+                restoring.value = false
+            }
+            start()
+        }
     }
 
     suspend fun afterSignIn() {
