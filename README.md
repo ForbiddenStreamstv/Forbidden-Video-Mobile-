@@ -1,56 +1,11 @@
-<div align="center">
+# Forbidden Video Mobile
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+Forbidden Video for Android phones: the phone companion to the Forbidden Video TV app.
 
-  <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+**Download (most phones):** https://github.com/ForbiddenStreamstv/Forbidden-Video-Mobile-/releases/latest/download/ForbiddenVideoMobile.apk
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+Every push to `main` builds the app with GitHub Actions (`.github/workflows/build-apk.yml`) and publishes a release named `v1.2.<build number>`. The app checks these releases for updates.
 
-</div>
+## Credits and license
 
-## Get Nuvio Mobile
-
-- [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
-- iOS via AltStore or SideStore: add [this source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json) in the app's Sources section, then install Nuvio.
-- iOS beta builds: add [the beta source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store-beta.json) instead to get pre-releases as well.
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
-```
-
-### Android
-
-Android development requires Android Studio and the Android SDK.
-
-```bash
-./gradlew :androidApp:assembleFullDebug
-```
-
-### iOS
-
-iOS development requires macOS and Xcode.
-
-```bash
-env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
-  -project iosApp/iosApp.xcodeproj \
-  -scheme iosApp \
-  -configuration Debug \
-  -sdk iphonesimulator \
-  -derivedDataPath build/ios-derived-full-simulator \
-  CODE_SIGNING_ALLOWED=NO \
-  build
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
-
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+Forbidden Video Mobile is a modified version of [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile) by the Nuvio authors, licensed under the GNU General Public License v3.0. This project is distributed under the same license; see [LICENSE](LICENSE). It is not affiliated with or endorsed by the Nuvio project.

@@ -1,0 +1,82 @@
+name: Build Android APK
+
+# Builds Forbidden Video for phones and publishes it as a GitHub release (v1.2.<run number>).
+# The app's updater checks these releases, and this link always gets the newest phone build:
+# https://github.com/ForbiddenStreamstv/Forbidden-Video-Mobile-/releases/latest/download/ForbiddenVideoMobile.apk
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "Docs/**"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Android only installs an update signed with the same key as the installed app.
+      # Until a release key is added as repo secrets, keep the same debug key from build to build.
+      - name: Reuse the same signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: forbidden-video-mobile-debug-keystore-v1
+
+      - name: Write local.properties
+        run: touch local.properties
+
+      - name: Build release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleFullRelease --stacktrace \
+            -Pnuvio.android.distribution=full \
+            -Pnuvio.ios.distribution=appstore \
+            -Pnuvio.app.versionName="1.2.${{ github.run_number }}" \
+            -Pnuvio.app.versionCode="$((1000 + ${{ github.run_number }}))"
+          mkdir -p out
+          find androidApp/build/outputs/apk/full/release -name "*.apk" -exec cp {} out/ \;
+          for f in out/*.apk; do
+            mv "$f" "out/ForbiddenVideoMobile-$(basename "$f" | sed -E 's/^androidApp-full-//; s/-release//')"
+          done
+          cp out/*arm64-v8a*.apk out/ForbiddenVideoMobile.apk
+          ls -la out
+
+      - name: Keep the APKs with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForbiddenVideoMobile-apks
+          path: out/*.apk
+
+      - name: Publish release v1.2.${{ github.run_number }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.${{ github.run_number }}
+          name: Forbidden Video Mobile 1.2.${{ github.run_number }}
+          body: |
+            Forbidden Video for Android phones, build ${{ github.run_number }} (commit ${{ github.sha }}).
+            Download (most phones): https://github.com/${{ github.repository }}/releases/latest/download/ForbiddenVideoMobile.apk
+            Older 32-bit phones: use the armeabi-v7a file below.
+
+            Based on Nuvio Mobile (https://github.com/NuvioMedia/NuvioMobile), GPL-3.0.
+          files: out/*.apk
+          make_latest: true
