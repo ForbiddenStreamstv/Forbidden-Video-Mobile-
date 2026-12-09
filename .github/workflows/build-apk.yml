@@ -48,7 +48,11 @@ jobs:
       - name: Build release APKs
         run: |
           chmod +x gradlew
+          # The runner has 16 GB: one Gradle process (Kotlin compiles inside it) keeps R8 from
+          # running the machine out of memory.
           ./gradlew :androidApp:assembleFullRelease --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx11g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
             -Pnuvio.android.distribution=full \
             -Pnuvio.ios.distribution=appstore \
             -Pnuvio.app.versionName="1.2.${{ github.run_number }}" \
