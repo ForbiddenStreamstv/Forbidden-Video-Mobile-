@@ -89,7 +89,18 @@ object ForbiddenKids {
     /** For kids: other addons' catalogs come from the website's age-filtered popular / top lists. */
     fun kidsCatalogFor(manifestUrl: String, type: String, catalogId: String): Pair<String, String> {
         if (isSiteCatalog(manifestUrl)) return manifestUrl to catalogId
-        val top = listOf("top", "featured", "rated", "best").any { it in catalogId.lowercase() }
-        return "${siteCatalogsBase}manifest.json" to "fv-${if (top) "top" else "popular"}-$type"
+        // Same rows as a grown-up profile: Popular, New, Featured and Last videos (Cinemeta ids
+        // top / year / imdbRating / last-videos), each from the matching age-filtered website list.
+        val id = catalogId.lowercase()
+        val list = when {
+            ("last" in id && "video" in id) || "calendar" in id || "recent" in id -> "recent"
+            "popular" in id -> "popular"
+            "featured" in id || "imdbrating" in id || "rated" in id || "best" in id -> "top"
+            "new" in id || "year" in id || "latest" in id -> "new"
+            id == "top" -> "popular"
+            "top" in id -> "top"
+            else -> "popular"
+        }
+        return "${siteCatalogsBase}manifest.json" to "fv-$list-$type"
     }
 }
