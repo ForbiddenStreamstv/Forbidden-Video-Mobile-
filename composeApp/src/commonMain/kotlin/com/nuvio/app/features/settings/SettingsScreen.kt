@@ -834,7 +834,7 @@ private fun rememberSettingsRootSearchRevealConnection(
                 val isRootAtTop = page == SettingsPage.Root &&
                     listState.firstVisibleItemIndex == 0 &&
                     listState.firstVisibleItemScrollOffset == 0
-                val canRevealSearch = isRootAtTop && !searchVisible && !revealTriggered && query.isBlank()
+                val canRevealSearch = false && isRootAtTop && !searchVisible && !revealTriggered && query.isBlank()
 
                 if (canRevealSearch && available.y > 0f) {
                     pullDistancePx += available.y

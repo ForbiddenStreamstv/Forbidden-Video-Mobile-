@@ -48,14 +48,9 @@ internal fun LazyListScope.settingsRootContent(
                             )
                         }
                     }
+                    // Forbidden Video: the same menu as the TV app (Account, Profiles, Watch party,
+                    // Layout, Playback, Tracking, About).
                     SettingsCategory.Look -> {
-                        SettingsPageRow(
-                            page = SettingsPage.Appearance,
-                            description = Res.string.settings_appearance_description,
-                            isTablet = isTablet,
-                            onPageClick = onPageClick,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
                         SettingsPageRow(
                             page = SettingsPage.Layout,
                             description = Res.string.compose_settings_root_layout_description,
@@ -65,13 +60,6 @@ internal fun LazyListScope.settingsRootContent(
                     }
                     SettingsCategory.Watch -> {
                         SettingsPageRow(
-                            page = SettingsPage.ContentDiscovery,
-                            description = Res.string.compose_settings_root_content_discovery_description,
-                            isTablet = isTablet,
-                            onPageClick = onPageClick,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsPageRow(
                             page = SettingsPage.Playback,
                             description = Res.string.settings_playback_subtitle,
                             isTablet = isTablet,
@@ -80,13 +68,6 @@ internal fun LazyListScope.settingsRootContent(
                     }
                     SettingsCategory.Services -> {
                         SettingsPageRow(
-                            page = SettingsPage.Integrations,
-                            description = Res.string.compose_settings_root_integrations_description,
-                            isTablet = isTablet,
-                            onPageClick = onPageClick,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsPageRow(
                             page = SettingsPage.TraktAuthentication,
                             description = Res.string.compose_settings_root_tracking_description,
                             isTablet = isTablet,
@@ -94,20 +75,6 @@ internal fun LazyListScope.settingsRootContent(
                         )
                     }
                     SettingsCategory.System -> {
-                        SettingsPageRow(
-                            page = SettingsPage.Notifications,
-                            description = Res.string.compose_settings_root_notifications_description,
-                            isTablet = isTablet,
-                            onPageClick = onPageClick,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsPageRow(
-                            page = SettingsPage.Advanced,
-                            description = Res.string.compose_settings_root_advanced_description,
-                            isTablet = isTablet,
-                            onPageClick = onPageClick,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
                         SettingsPageRow(
                             page = SettingsPage.About,
                             description = Res.string.compose_settings_root_about_description,

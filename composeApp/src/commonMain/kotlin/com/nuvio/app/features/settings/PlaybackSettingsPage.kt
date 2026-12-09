@@ -20,20 +20,8 @@ internal fun LazyListScope.playbackSettingsContent(
             PlayerSettingsRepository.uiState
         }.collectAsStateWithLifecycle()
         when (page) {
-            SettingsPage.Playback -> {
-                val sections = visiblePlaybackSections(isIos, settings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
-                SettingsGroup(isTablet = isTablet) {
-                    sections.forEachIndexed { index, section ->
-                        if (index > 0) SettingsGroupDivider(isTablet = isTablet)
-                        SettingsNavigationRow(
-                            title = stringResource(section.page.titleRes),
-                            description = stringResource(section.descriptionRes),
-                            isTablet = isTablet,
-                            onClick = { onPageChange(section.page) },
-                        )
-                    }
-                }
-            }
+            // Forbidden Video: same as the TV app, Playback holds only the subtitle settings.
+            SettingsPage.Playback -> PlaybackSubtitleSettings(isTablet, settings)
             SettingsPage.PlaybackPlayer -> PlaybackPlayerSettings(isTablet, settings)
             SettingsPage.PlaybackStreamSelection -> PlaybackStreamSettings(isTablet, settings)
             SettingsPage.PlaybackUpNext -> PlaybackUpNextSettings(isTablet, settings)

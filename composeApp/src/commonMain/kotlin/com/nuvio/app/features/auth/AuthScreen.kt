@@ -542,24 +542,13 @@ private fun AuthLargeLayout(
             )
             Spacer(modifier = Modifier.height(32.dp * scale))
             Text(
-                text = stringResource(Res.string.compose_auth_tagline),
+                text = "Plug in the revolution",
                 modifier = Modifier.widthIn(max = 440.dp * scale),
                 style = MaterialTheme.typography.displayLarge.copy(
                     color = AuthTextPrimary,
                     fontSize = (40f * scale).sp,
                     lineHeight = (45f * scale).sp,
                     fontWeight = FontWeight.SemiBold,
-                ),
-            )
-            Spacer(modifier = Modifier.height(18.dp * scale))
-            Text(
-                text = stringResource(Res.string.compose_auth_sign_up_subtitle),
-                modifier = Modifier.widthIn(max = 400.dp * scale),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = AuthTextSecondary,
-                    fontSize = (17f * scale).sp,
-                    lineHeight = (26f * scale).sp,
-                    fontWeight = FontWeight.Normal,
                 ),
             )
         }
@@ -642,7 +631,7 @@ private fun AuthBrandLockup(
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = stringResource(Res.string.compose_auth_tagline),
+            text = "Plug in the revolution",
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = AuthTextSecondary,
                 fontSize = 14.sp,
@@ -673,18 +662,6 @@ private fun AuthHeading(
                 else stringResource(Res.string.compose_auth_welcome_back),
                 style = headingStyle,
                 color = AuthTextPrimary,
-            )
-        }
-        AnimatedContent(
-            targetState = isSignUp,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "authSubtitle",
-        ) { signUp ->
-            Text(
-                text = if (signUp) stringResource(Res.string.compose_auth_sign_up_subtitle)
-                else stringResource(Res.string.compose_auth_sign_in_subtitle),
-                style = subtitleStyle,
-                color = AuthTextSecondary,
             )
         }
     }
@@ -780,29 +757,6 @@ private fun AuthForm(
             height = metrics.primaryHeight,
             scale = scale,
             onClick = onSubmit,
-        )
-
-        Spacer(modifier = Modifier.height(metrics.toggleTop))
-
-        AuthModeToggle(
-            isSignUp = isSignUp,
-            scale = scale,
-            onToggleAuthMode = onToggleAuthMode,
-        )
-
-        Spacer(modifier = Modifier.height(metrics.dividerTop))
-
-        Text(
-            text = "Use the same username and password as on forbiddentv.com and your TV. " +
-                "Your addons, profiles and watch progress come with it.",
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = AuthTextMuted,
-                fontSize = (13f * scale).sp,
-                lineHeight = (18f * scale).sp,
-                fontWeight = FontWeight.Normal,
-            ),
-            textAlign = TextAlign.Center,
         )
     }
 }

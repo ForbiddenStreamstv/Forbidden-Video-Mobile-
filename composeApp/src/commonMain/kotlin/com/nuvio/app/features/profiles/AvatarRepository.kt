@@ -119,6 +119,9 @@ object AvatarRepository {
     private fun hydrateFromCacheIfNeeded() {
         if (cacheHydrated) return
         cacheHydrated = true
+        standardCatalog = bundledAvatars
+        standardLoaded = true
+        publishCatalog()
 
         val payload = AvatarStorage.loadPayload().orEmpty().trim()
         if (payload.isEmpty()) return
@@ -127,9 +130,7 @@ object AvatarRepository {
             json.decodeFromString<StoredAvatarCatalogPayload>(payload)
         }.getOrNull() ?: return
 
-        standardCatalog = stored.items
-            .filter { it.isActive }
-            .sortedWith(compareBy({ it.category }, { it.sortOrder }))
+        standardCatalog = bundledAvatars
         memberCatalogMetadata = stored.memberItems
         memberCatalog = memberCatalogMetadata
             .mapNotNull(::loadCachedMemberAvatar)
@@ -160,7 +161,39 @@ object AvatarRepository {
         }
     }
 
+    /** Forbidden Video: the TV app's own avatars (bundled), so a profile looks the same everywhere. */
+    private val bundledAvatars = listOf(
+        AvatarCatalogItem(id = "fv-anime-blaze", displayName = "Blaze", category = "anime", sortOrder = 0, bgColor = "#3A2A5A", localImageUrl = "file:///android_asset/avatars/anime-blaze.webp"),
+        AvatarCatalogItem(id = "fv-anime-kiko", displayName = "Kiko", category = "anime", sortOrder = 1, bgColor = "#3A2A5A", localImageUrl = "file:///android_asset/avatars/anime-kiko.webp"),
+        AvatarCatalogItem(id = "fv-anime-shade", displayName = "Shade", category = "anime", sortOrder = 2, bgColor = "#3A2A5A", localImageUrl = "file:///android_asset/avatars/anime-shade.webp"),
+        AvatarCatalogItem(id = "fv-anime-mecha", displayName = "Vex", category = "anime", sortOrder = 3, bgColor = "#3A2A5A", localImageUrl = "file:///android_asset/avatars/anime-mecha.webp"),
+        AvatarCatalogItem(id = "fv-anim-fox", displayName = "Rusty Fox", category = "animation", sortOrder = 4, bgColor = "#2A4A1A", localImageUrl = "file:///android_asset/avatars/anim-fox.webp"),
+        AvatarCatalogItem(id = "fv-anim-bear", displayName = "Bramble", category = "animation", sortOrder = 5, bgColor = "#2A4A1A", localImageUrl = "file:///android_asset/avatars/anim-bear.webp"),
+        AvatarCatalogItem(id = "fv-anim-cat", displayName = "Mochi", category = "animation", sortOrder = 6, bgColor = "#2A4A1A", localImageUrl = "file:///android_asset/avatars/anim-cat.webp"),
+        AvatarCatalogItem(id = "fv-anim-bot", displayName = "Bolt Bot", category = "animation", sortOrder = 7, bgColor = "#2A4A1A", localImageUrl = "file:///android_asset/avatars/anim-bot.webp"),
+        AvatarCatalogItem(id = "fv-movie-astronaut", displayName = "Nova", category = "movie", sortOrder = 8, bgColor = "#2A2A3A", localImageUrl = "file:///android_asset/avatars/movie-astronaut.webp"),
+        AvatarCatalogItem(id = "fv-movie-detective", displayName = "Marlowe", category = "movie", sortOrder = 9, bgColor = "#2A2A3A", localImageUrl = "file:///android_asset/avatars/movie-detective.webp"),
+        AvatarCatalogItem(id = "fv-movie-wizard", displayName = "Thorne", category = "movie", sortOrder = 10, bgColor = "#2A2A3A", localImageUrl = "file:///android_asset/avatars/movie-wizard.webp"),
+        AvatarCatalogItem(id = "fv-movie-pirate", displayName = "Captain Grim", category = "movie", sortOrder = 11, bgColor = "#2A2A3A", localImageUrl = "file:///android_asset/avatars/movie-pirate.webp"),
+        AvatarCatalogItem(id = "fv-movie-vamp", displayName = "Count Velour", category = "movie", sortOrder = 12, bgColor = "#2A2A3A", localImageUrl = "file:///android_asset/avatars/movie-vamp.webp"),
+        AvatarCatalogItem(id = "fv-tv-zombie", displayName = "Gus", category = "tv", sortOrder = 13, bgColor = "#2A3A2A", localImageUrl = "file:///android_asset/avatars/tv-zombie.webp"),
+        AvatarCatalogItem(id = "fv-tv-alien", displayName = "Zib", category = "tv", sortOrder = 14, bgColor = "#2A3A2A", localImageUrl = "file:///android_asset/avatars/tv-alien.webp"),
+        AvatarCatalogItem(id = "fv-tv-chef", displayName = "Chef Remy", category = "tv", sortOrder = 15, bgColor = "#2A3A2A", localImageUrl = "file:///android_asset/avatars/tv-chef.webp"),
+        AvatarCatalogItem(id = "fv-tv-rocker", displayName = "Riff", category = "tv", sortOrder = 16, bgColor = "#2A3A2A", localImageUrl = "file:///android_asset/avatars/tv-rocker.webp"),
+        AvatarCatalogItem(id = "fv-game-knight", displayName = "Sir Gravel", category = "gaming", sortOrder = 17, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-knight.webp"),
+        AvatarCatalogItem(id = "fv-game-gamer", displayName = "Pixel", category = "gaming", sortOrder = 18, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-gamer.webp"),
+        AvatarCatalogItem(id = "fv-game-slime", displayName = "Gloop", category = "gaming", sortOrder = 19, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-slime.webp"),
+        AvatarCatalogItem(id = "fv-game-ghost", displayName = "Boo-8", category = "gaming", sortOrder = 20, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-ghost.webp"),
+        AvatarCatalogItem(id = "fv-game-ninja", displayName = "Kage", category = "gaming", sortOrder = 21, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-ninja.webp"),
+        AvatarCatalogItem(id = "fv-game-crown", displayName = "Queen Byte", category = "gaming", sortOrder = 22, bgColor = "#3A2A1A", localImageUrl = "file:///android_asset/avatars/game-crown.webp")
+    )
+
     private suspend fun fetchStandardCatalog() {
+        standardCatalog = bundledAvatars
+        standardLoaded = true
+        lastStandardRefresh = TimeSource.Monotonic.markNow()
+        publishCatalog()
+        if (bundledAvatars.isNotEmpty()) return
         if (standardFetchInFlight) return
         standardFetchInFlight = true
         try {
