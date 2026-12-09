@@ -353,7 +353,8 @@ internal fun AppGate(
                 }
             }
             is AuthState.Unauthenticated -> {
-                if (allowCachedProfileAccess) {
+                // Forbidden Video: signed out always means the sign-in screen.
+                if (false && allowCachedProfileAccess) {
                     enterProfileGate(cachedProfiles, syncOnEnter = false)
                 } else {
                     ProfileRepository.clearInMemory()

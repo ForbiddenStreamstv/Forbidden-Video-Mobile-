@@ -242,7 +242,8 @@ fun ProfileSelectionScreen(
 
             Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 48.dp))
 
-            Box(
+            // Forbidden Video: a kids profile can switch profiles but not manage them.
+            if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() == null) Box(
                 modifier = Modifier
                     .graphicsLayer { alpha = manageAlpha.value }
                     .clip(RoundedCornerShape(24.dp))

@@ -2,6 +2,7 @@ package com.nuvio.app.features.profiles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -52,6 +55,8 @@ import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.ProfileBackgroundRepository
 import kotlinx.coroutines.launch
+import com.nuvio.app.core.fvaccount.ForbiddenKids
+import com.nuvio.app.core.fvaccount.ForbiddenSync
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -78,6 +83,9 @@ fun ProfileEditScreen(
     var selectedBackgroundId by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundId) }
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
+    // Forbidden Video: kids age group (null = grown-up profile), shared with the TV app.
+    var kidsAge by rememberSaveable { mutableStateOf(currentProfile?.let { ForbiddenKids.ageFor(it.profileIndex) }) }
+    val canSetKids = (currentProfile?.profileIndex ?: 0) != 1 && ForbiddenKids.activeAge() == null
     var isSaving by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
@@ -234,6 +242,12 @@ fun ProfileEditScreen(
             }
         }
 
+        if (canSetKids) {
+            item {
+                KidsAgeCard(selected = kidsAge, onSelect = { kidsAge = it })
+            }
+        }
+
         if (!isNew) {
             item {
                 NuvioSurfaceCard {
@@ -284,6 +298,9 @@ fun ProfileEditScreen(
                     scope.launch {
                         val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
                         if (isNew) {
+                            val used = ProfileRepository.state.value.profiles.map { it.profileIndex }.toSet()
+                            val newIndex = generateSequence(1) { it + 1 }.first { it !in used }
+                            if (canSetKids) ForbiddenKids.setAge(newIndex, kidsAge)
                             ProfileRepository.createProfile(
                                 name = name,
                                 avatarColorHex = avatarColorHex,
@@ -302,7 +319,9 @@ fun ProfileEditScreen(
                                 profileBackgroundUrl = selectedBackgroundUrl,
                                 usesPrimaryAddons = usesPrimaryAddons,
                             )
+                            if (canSetKids) ForbiddenKids.setAge(currentProfile.profileIndex, kidsAge)
                         }
+                        ForbiddenSync.requestSync()
                         isSaving = false
                         onSaved()
                     }
@@ -593,5 +612,46 @@ fun PinSetupDialog(
             },
             onDismiss = onDismiss,
         )
+    }
+}
+
+/** Forbidden Video: pick a kids age group (same groups as the TV app), or Off for a grown-up profile. */
+@Composable
+private fun KidsAgeCard(selected: Int?, onSelect: (Int?) -> Unit) {
+    NuvioSurfaceCard {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Kids profile",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Only shows movies and shows rated for this age. Settings are locked on kids profiles.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val options = listOf<Pair<Int?, String>>(null to "Off") + ForbiddenKids.groups.map { it.first to it.second }
+            options.forEach { (age, label) ->
+                val isSelected = if (age == null) selected == null else selected?.let { ForbiddenKids.groupAge(it) } == age
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(age) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = { onSelect(age) },
+                        colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary),
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }

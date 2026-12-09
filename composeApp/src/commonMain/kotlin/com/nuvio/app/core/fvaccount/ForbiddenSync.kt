@@ -192,7 +192,6 @@ object ForbiddenSync {
                         // Kids age group (set on the TV or this phone).
                         val age = ForbiddenKids.loadAges()[p.profileIndex]
                         if (age != null) put("kidsAge", age)
-                        else if (old != null && ForbiddenKids.loadAges().isEmpty()) old["kidsAge"]?.let { if (it !is JsonNull) put("kidsAge", it) }
                     })
                 }
             }

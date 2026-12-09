@@ -152,11 +152,8 @@ fun LibraryScreen(
     }.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
-    val sourceMode = remember(sourceModeName, hasServers) {
-        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
-            .takeUnless { it == LibraryViewMode.Servers && !hasServers }
-            ?: LibraryViewMode.Saved
-    }
+    // Forbidden Video: only the Saved library (shared with the TV app); no Cloud/Servers tabs.
+    val sourceMode = remember(sourceModeName, hasServers) { LibraryViewMode.Saved }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -398,7 +395,7 @@ fun LibraryScreen(
                                 }
                             },
                         )
-                        LibrarySourceSwitch(
+                        if (false) LibrarySourceSwitch(
                             selectedMode = sourceMode,
                             showServers = hasServers,
                             onModeSelected = { mode ->

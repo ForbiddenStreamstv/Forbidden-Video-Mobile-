@@ -16,6 +16,24 @@ internal fun LazyListScope.settingsRootContent(
     onWatchPartyClick: (() -> Unit)? = null,
     category: SettingsCategory? = null,
 ) {
+    // Forbidden Video: on a kids profile everything is locked except switching profile.
+    if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
+        item(key = "kids-locked") {
+            SettingsGroup(isTablet = isTablet) {
+                if (onSwitchProfileClick != null) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.compose_settings_root_switch_profile_title),
+                        description = "Settings are locked on kids profiles",
+                        icon = Icons.Default.People,
+                        isTablet = isTablet,
+                        onClick = onSwitchProfileClick,
+                    )
+                }
+            }
+        }
+        settingsFooterContent(isTablet = isTablet)
+        return
+    }
     SettingsCategory.entries.filter { category == null || it == category }.forEach { group ->
         item(key = group.name) {
             SettingsGroup(isTablet = isTablet) {

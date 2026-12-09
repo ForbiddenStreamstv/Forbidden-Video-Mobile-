@@ -111,6 +111,17 @@ object AuthRepository {
         _error.value = null
         return com.nuvio.app.core.fvaccount.ForbiddenAccount.signIn(username, password, register)
             .map { name ->
+                // A different account than this phone last used starts fresh: its own profiles,
+                // Continue Watching and Library come from the account, nothing carries over.
+                val fv = com.nuvio.app.core.fvaccount.FvStorage
+                val last = fv.getString("last_account")
+                if (last != null && !last.equals(name, ignoreCase = true)) {
+                    runCatching { LocalAccountDataCleaner.wipe() }
+                    com.nuvio.app.core.fvaccount.ForbiddenSync.forgetSyncState()
+                    fv.putString("kids_ages", null)
+                    com.nuvio.app.features.profiles.ProfileRepository.clearInMemory()
+                }
+                fv.putString("last_account", name)
                 AuthStorage.saveAnonymousUserId(fvUserId(name))
                 AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
                 _state.value = AuthState.Authenticated(userId = fvUserId(name), email = name, isAnonymous = true)
@@ -135,6 +146,7 @@ object AuthRepository {
         validatedRemoteUserId = null
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
         com.nuvio.app.core.fvaccount.ForbiddenSync.forgetSyncState()
+        com.nuvio.app.core.fvaccount.FvStorage.putString("kids_ages", null)
         _state.value = AuthState.Unauthenticated
         return localCleanup
     }
