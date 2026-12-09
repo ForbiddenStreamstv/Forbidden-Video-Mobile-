@@ -118,19 +118,29 @@ object TmdbService {
         }
 }
 
+/** Marks "no personal TMDB key: use the website". */
+internal const val TMDB_VIA_SITE = "via-site"
+
 internal fun buildTmdbUrl(
     endpoint: String,
     apiKey: String,
     query: Map<String, String> = emptyMap(),
 ): String {
-    val params = linkedMapOf("api_key" to apiKey)
+    // Forbidden Video: without a personal key, TMDB goes through forbiddentv.com with the account
+    // sign-in (the website keeps the key secret).
+    val viaSite = apiKey.isBlank() || apiKey == TMDB_VIA_SITE
+    val params = if (viaSite) {
+        linkedMapOf("fv_token" to (com.nuvio.app.core.fvaccount.ForbiddenAccount.token ?: ""))
+    } else {
+        linkedMapOf("api_key" to apiKey)
+    }
     query.forEach { (key, value) ->
         if (value.isNotBlank()) {
             params[key] = value
         }
     }
     return buildString {
-        append("https://api.themoviedb.org/3/")
+        append(if (viaSite) "${com.nuvio.app.core.fvaccount.ForbiddenAccount.SITE}/tmdb/3/" else "https://api.themoviedb.org/3/")
         append(endpoint.removePrefix("/"))
         if (params.isNotEmpty()) {
             append("?")

@@ -42,7 +42,7 @@ object TmdbSettingsRepository {
         return _uiState.value
     }
 
-    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY }
+    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY.ifBlank { TMDB_VIA_SITE } }
 
     fun setEnabled(value: Boolean) {
         ensureLoaded()

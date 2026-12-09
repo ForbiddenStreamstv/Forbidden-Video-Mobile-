@@ -169,6 +169,33 @@ object AddonRepository {
         }
     }
 
+    /**
+     * Forbidden Video: the addon list comes from the forbiddentv.com account (same as the TV app).
+     * Saved for every profile (they all use it) and loaded for the active one.
+     */
+    fun applyAccountAddons(urls: List<String>, profileIds: Collection<Int>) {
+        val wanted = dedupeManifestUrls(urls.mapNotNull { runCatching { ensureManifestSuffix(it) }.getOrNull() })
+        (profileIds + 1 + currentProfileId).toSet().forEach { id ->
+            val enabled = AddonStorage.loadAddonEnabledStates(id)
+            AddonStorage.saveInstalledAddonUrls(id, wanted)
+            AddonStorage.saveAddonEnabledStates(id, wanted.associateWith { enabled[it] ?: true })
+        }
+        val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
+        if (existingByUrl.keys.toList() == wanted && initialized) return
+        val enabledNow = loadLocalEnabledStates()
+        _uiState.value = AddonsUiState(
+            addons = wanted.map { url -> existingByUrl[url].toPendingAddon(manifestUrl = url, enabled = enabledNow[url]) },
+        )
+        initialized = true
+        wanted.forEach { url ->
+            val existing = existingByUrl[url]
+            val addon = _uiState.value.addons.firstOrNull { it.manifestUrl == url }
+            if (addon?.enabled == true && (existing == null || (addon.manifest == null && !addon.isRefreshing))) {
+                refreshAddon(url)
+            }
+        }
+    }
+
     suspend fun awaitManifestsLoaded() {
         if (_uiState.value.addons.isEmpty()) return
         uiState.first { state ->

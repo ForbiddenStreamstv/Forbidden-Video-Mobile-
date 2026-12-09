@@ -47,50 +47,26 @@ object AuthRepository {
         if (initialized) return
         initialized = true
 
-        val savedAnonId = AuthStorage.loadAnonymousUserId()
-        if (savedAnonId != null) {
-            _state.value = AuthState.Authenticated(
-                userId = savedAnonId,
-                email = null,
-                isAnonymous = true,
-            )
+        // Forbidden Video: the account is the forbiddentv.com one (shared with the TV app).
+        // Everything else in the app runs in its local mode for that account.
+        val user = com.nuvio.app.core.fvaccount.ForbiddenAccount.username
+        if (com.nuvio.app.core.fvaccount.ForbiddenAccount.isSignedIn && user != null) {
+            AuthStorage.saveAnonymousUserId(fvUserId(user))
+            _state.value = AuthState.Authenticated(userId = fvUserId(user), email = user, isAnonymous = true)
+        } else {
+            AuthStorage.clearAnonymousUserId()
+            _state.value = AuthState.Unauthenticated
         }
+    }
 
-        sessionStatusJob = scope.launch {
-            if (AuthStorage.loadFlag(KEY_SIGNED_OUT_NOTICE)) {
-                _error.value = getString(Res.string.auth_notice_signed_out)
-            }
-            SupabaseProvider.client.auth.sessionStatus.collect { status ->
-                if (AuthStorage.loadAnonymousUserId() != null) return@collect
-                when (status) {
-                    is SessionStatus.Authenticated -> {
-                        val user = status.session.user
-                        val userId = user?.id.orEmpty()
-                        if (!validateRemoteSession(userId)) return@collect
-                        AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
-                        AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-                        _state.value = AuthState.Authenticated(
-                            userId = userId,
-                            email = user?.email,
-                            isAnonymous = false,
-                        )
-                    }
-                    is SessionStatus.NotAuthenticated -> {
-                        if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
-                            resetAfterLostSession()
-                        } else {
-                            _state.value = AuthState.Unauthenticated
-                        }
-                    }
-                    is SessionStatus.Initializing -> {
-                        if (AuthStorage.loadAnonymousUserId() == null) {
-                            _state.value = AuthState.Loading
-                        }
-                    }
-                    is SessionStatus.RefreshFailure -> Unit
-                }
-            }
-        }
+    private fun fvUserId(username: String) = "fv-" + username.trim().lowercase()
+
+    /** Called when the website rejects the saved sign-in (e.g. password changed). */
+    fun onAccountSignedOutRemotely() {
+        if (_state.value !is AuthState.Authenticated) return
+        AuthStorage.clearAnonymousUserId()
+        _error.value = "You were signed out. Please sign in again."
+        _state.value = AuthState.Unauthenticated
     }
 
     private suspend fun validateRemoteSession(userId: String): Boolean {
@@ -125,71 +101,42 @@ object AuthRepository {
         )
     }
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
-        _error.value = null
-        SupabaseProvider.client.auth.signUpWith(Email) {
-            this.email = email
-            this.password = password
-        }
-        Unit
-    }.onFailure { e ->
-        log.e(e) { "Email sign-up failed" }
-        _error.value = e.safeAuthErrorDescription()
-            ?: getString(Res.string.auth_sign_up_failed)
-    }
+    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> =
+        signInForbidden(email, password, register = true)
 
-    suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
+    suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
+        signInForbidden(email, password, register = false)
+
+    private suspend fun signInForbidden(username: String, password: String, register: Boolean): Result<Unit> {
         _error.value = null
-        SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = email
-            this.password = password
-        }
-    }.onFailure { e ->
-        log.e(e) { "Email sign-in failed" }
-        _error.value = e.safeAuthErrorDescription()
-            ?: getString(Res.string.auth_sign_in_failed)
+        return com.nuvio.app.core.fvaccount.ForbiddenAccount.signIn(username, password, register)
+            .map { name ->
+                AuthStorage.saveAnonymousUserId(fvUserId(name))
+                AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+                _state.value = AuthState.Authenticated(userId = fvUserId(name), email = name, isAnonymous = true)
+                // Bring this account's addons and profiles over (shared with the TV app).
+                runCatching { com.nuvio.app.core.fvaccount.ForbiddenSync.afterSignIn() }
+                Unit
+            }
+            .onFailure { e ->
+                log.e(e) { "Sign-in failed" }
+                _error.value = e.message ?: if (register) "Couldn't create the account." else "Couldn't sign in."
+            }
     }
 
     suspend fun signOut(): Result<Unit> {
         _error.value = null
-        val anonymousRead = runCatching { AuthStorage.loadAnonymousUserId() }
-        val wasAnonymous = anonymousRead.getOrNull() != null
-        val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
+        // Save this phone's latest changes to the account first; profiles stay on the account.
+        runCatching { com.nuvio.app.core.fvaccount.ForbiddenSync.syncNow() }
+        runCatching { com.nuvio.app.core.fvaccount.ForbiddenAccount.signOut() }
+        AuthStorage.clearAnonymousUserId()
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
         validatedRemoteUserId = null
-        val remoteSignOut = if (wasAnonymous) {
-            Result.success(Unit)
-        } else {
-            runCatching { SupabaseProvider.client.auth.signOut() }
-        }
-
-        val fallbackSessionClear = if (remoteSignOut.isFailure) {
-            runCatching { SupabaseProvider.client.auth.clearSession() }
-                .onFailure { error -> log.w(error) { "Failed to clear Supabase session after sign-out failure" } }
-        } else {
-            Result.success(Unit)
-        }
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        com.nuvio.app.core.fvaccount.ForbiddenSync.forgetSyncState()
         _state.value = AuthState.Unauthenticated
-
-        val failure = anonymousRead.exceptionOrNull()
-            ?: anonymousClear.exceptionOrNull()
-            ?: remoteSignOut.exceptionOrNull()
-            ?: fallbackSessionClear.exceptionOrNull()
-            ?: localCleanup.exceptionOrNull()
-        val cancellation = remoteSignOut.exceptionOrNull() as? CancellationException
-            ?: fallbackSessionClear.exceptionOrNull() as? CancellationException
-        if (cancellation != null) throw cancellation
-        return if (failure == null) {
-            Result.success(Unit)
-        } else {
-            log.e(failure) { "Sign-out did not complete cleanly; all local cleanup steps were attempted" }
-            _error.value = failure.message ?: runCatching {
-                getString(Res.string.auth_sign_out_failed)
-            }.getOrDefault("Sign out failed")
-            Result.failure(failure)
-        }
+        return localCleanup
     }
 
     suspend fun prepareForServerSwitch(): Result<Unit> {
@@ -214,14 +161,9 @@ object AuthRepository {
         initialize()
     }
 
-    suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {
-        val invalid = if (error.isJwtExpiredError()) refreshRejected() else error.isDeletedAccountError()
-        if (!invalid) return false
-
-        log.w(error) { "$source failed because the current Supabase account/session is no longer valid; clearing local auth" }
-        clearLocalSessionAfterRemoteInvalidation()
-        return true
-    }
+    /** Forbidden Video: there's no Nuvio cloud session to lose, so nothing is ever signed out here. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean = false
 
     private suspend fun refreshRejected(): Boolean = refreshMutex.withLock {
         try {

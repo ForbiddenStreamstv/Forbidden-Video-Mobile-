@@ -205,6 +205,8 @@ object ProfileRepository {
         DownloadsRepository.onProfileChanged()
         ServerRepository.onProfileChanged()
         ProfileSettingsSync.onProfileChanged()
+        // Forbidden Video: bring this profile's watch progress over from the account (TV app).
+        com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
     }
 
     suspend fun pushProfiles(profiles: List<ProfilePushPayload>) {

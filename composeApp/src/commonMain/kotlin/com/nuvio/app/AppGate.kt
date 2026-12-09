@@ -128,6 +128,10 @@ internal fun AppGate(
     LaunchedEffect(authState) {
         if (!ownsAppRuntime) return@LaunchedEffect
         DeviceSessionRegistration.registerIfAuthenticated(force = true)
+        // Forbidden Video: keep addons, profiles and progress in step with the account (shared with the TV).
+        if (authState is com.nuvio.app.core.auth.AuthState.Authenticated) {
+            com.nuvio.app.core.fvaccount.ForbiddenSync.start()
+        }
     }
 
     LaunchedEffect(

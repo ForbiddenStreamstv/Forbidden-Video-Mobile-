@@ -204,7 +204,7 @@ fun AuthScreen(
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (email.isBlank() || password.isEmpty() || isLoading) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
@@ -350,7 +350,7 @@ fun AuthScreen(
             }
         }
 
-        if (AppFeaturePolicy.customServerConnectionsEnabled) {
+        if (false && AppFeaturePolicy.customServerConnectionsEnabled) {
             ServerConnectionMenu(
                 activeServer = serverConnectionState.activeServer,
                 onUseOfficial = {
@@ -720,7 +720,8 @@ private fun AuthForm(
         AuthTextField(
             value = email,
             onValueChange = onEmailChange,
-            placeholder = stringResource(Res.string.compose_auth_email),
+            // Forbidden Video: the same username as on forbiddentv.com and the TV app.
+            placeholder = "Username",
             icon = Icons.Rounded.Email,
             metrics = metrics,
             scale = scale,
@@ -728,7 +729,7 @@ private fun AuthForm(
                 onEmailBoundsChange(coordinates.boundsInRoot())
             },
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
+                keyboardType = KeyboardType.Ascii,
                 imeAction = ImeAction.Next,
             ),
         )
@@ -769,14 +770,6 @@ private fun AuthForm(
             )
         }
 
-        if (isSignUp) {
-            Spacer(modifier = Modifier.height(14.dp * scale))
-            AuthTermsAcknowledgement(
-                scale = scale,
-                onTermsClick = { uriHandler.openUri("https://nuvio.tv/terms") },
-            )
-        }
-
         Spacer(modifier = Modifier.height(metrics.primaryTop))
 
         AuthPrimaryButton(
@@ -799,35 +792,9 @@ private fun AuthForm(
 
         Spacer(modifier = Modifier.height(metrics.dividerTop))
 
-        AuthDivider(scale = scale)
-
-        Spacer(modifier = Modifier.height(metrics.secondaryTop))
-
-        if (!isSignUp && deviceLinkEnabled) {
-            DeviceLinkAuthSection(
-                state = deviceLinkAuthState,
-                enabled = !isLoading,
-                height = metrics.secondaryHeight,
-                scale = scale,
-                onStart = onStartDeviceLink,
-                onCancel = onCancelDeviceLink,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp * scale))
-        }
-
-        AuthSecondaryButton(
-            text = stringResource(Res.string.compose_auth_continue_without_account),
-            enabled = !isLoading,
-            height = metrics.secondaryHeight,
-            scale = scale,
-            onClick = onContinueWithoutAccount,
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
         Text(
-            text = stringResource(Res.string.compose_auth_store_locally),
+            text = "Use the same username and password as on forbiddentv.com and your TV. " +
+                "Your addons, profiles and watch progress come with it.",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = AuthTextMuted,
