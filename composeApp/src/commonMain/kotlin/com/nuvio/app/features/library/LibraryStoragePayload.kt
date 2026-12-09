@@ -36,4 +36,6 @@ internal object LibraryStoragePayloadCodec {
                 pendingDeleteKeys = snapshot.pendingDeleteKeys,
             ),
         )
+
+    fun encodePayload(payload: StoredLibraryPayload): String = json.encodeToString(payload)
 }

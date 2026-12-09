@@ -3,6 +3,9 @@ package com.nuvio.app.core.fvaccount
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.profiles.ProfilePushPayload
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.WatchProgressCodec
@@ -45,6 +48,7 @@ import kotlinx.serialization.json.put
  *  - "profiles"                                  {profiles_json: "[...]"}
  *  - "watch_progress_recent_preferences[_pN]"    {watch_progress_map: {t:"s", v:"{key: progress}"}}
  *  - "watch_progress_archive_preferences[_pN]"   same, older entries
+ *  - "library_preferences[_pN]"                  {library_items: {t:"ss", v:["<SavedLibraryItem json>", ...]}, ...}
  */
 object ForbiddenSync {
     private val log = Logger.withTag("ForbiddenSync")
@@ -55,6 +59,7 @@ object ForbiddenSync {
     private const val PROFILES = "profiles"
     private const val RECENT = "watch_progress_recent_preferences"
     private const val ARCHIVE = "watch_progress_archive_preferences"
+    private const val LIBRARY = "library_preferences"
     private const val RECENT_LIMIT = 200
     private const val INTERVAL_MS = 5 * 60 * 1000L
 
@@ -124,6 +129,8 @@ object ForbiddenSync {
 
         syncProfiles(state, remote[PROFILES])
         syncProgress(state, remote, ProfileRepository.activeProfileId)
+        runCatching { syncLibrary(state, remote, ProfileRepository.activeProfileId) }
+            .onFailure { log.w(it) { "Library sync failed" } }
         saveState(state)
     }
 
@@ -322,6 +329,128 @@ object ForbiddenSync {
     }
 
     // ---- website ----
+
+    // ---- library (saved movies and shows) ----
+
+    /**
+     * Three-way merge against the set of titles both sides had at the last sync, so a title
+     * added on either device is kept and a title removed on either device stays removed.
+     */
+    private suspend fun syncLibrary(state: MutableMap<String, String>, remote: Map<String, String>, profileId: Int) {
+        val name = fileName(LIBRARY, profileId)
+        val remoteHash = remote[name]
+        val local = LibraryRepository.localItemsFor(profileId).associateBy { libKey(it.type, it.id) }
+        val localSig = fnv(local.keys.sorted().joinToString("|"))
+        val base: Set<String>? = state["lib:$name"]?.let { if (it.isEmpty()) emptySet() else it.split("\n").toSet() }
+        val remoteChanged = remoteHash != null && remoteHash != state["r:$name"]
+        val localChanged = localSig != state["h:$name"]
+        if (!remoteChanged && !localChanged && base != null) return
+
+        var remoteFile: JsonObject? = null
+        if (remoteHash != null && (remoteChanged || base == null)) {
+            remoteFile = getFile(name) ?: return
+        }
+        val remoteItems: Map<String, JsonObject>? = remoteFile?.let(::parseTvLibrary)
+
+        val mergedKeys: Set<String> = when {
+            remoteItems == null -> local.keys
+            base == null -> local.keys + remoteItems.keys
+            else -> (local.keys + remoteItems.keys) - (base - local.keys) - (base - remoteItems.keys)
+        }
+        val merged = mergedKeys.mapNotNull { key ->
+            local[key] ?: remoteItems?.get(key)?.toLibraryItem()
+        }
+
+        if (mergedKeys != local.keys) LibraryRepository.applyAccountLibrary(profileId, merged)
+
+        val remoteKeys = remoteItems?.keys ?: base ?: emptySet()
+        var newRemoteHash = remoteHash
+        val needsUpload = (remoteHash == null && merged.isNotEmpty()) ||
+            (remoteHash != null && mergedKeys != remoteKeys)
+        if (needsUpload) {
+            if (remoteFile == null && remoteHash != null) remoteFile = getFile(name) ?: return
+            val keep = remoteFile
+            val itemsJson = merged.sortedBy { libKey(it.type, it.id) }.map { it.toTvLibraryJson().toString() }
+            val data = buildJsonObject {
+                keep?.forEach { (k, v) -> if (k != "library_items") put(k, v) }
+                put("library_items", buildJsonObject {
+                    put("t", "ss")
+                    put("v", buildJsonArray { itemsJson.forEach { add(JsonPrimitive(it)) } })
+                })
+            }
+            if (!putFile(name, fnv(data.toString()), data)) return
+            val index = ForbiddenAccount.call(HttpMethod.Get, "/api/backup", null)
+            (index.body["files"] as? JsonArray)?.forEach { f ->
+                val o = f as? JsonObject ?: return@forEach
+                if (o.str("name") == name) newRemoteHash = o.str("hash")
+            }
+        }
+        state["lib:$name"] = mergedKeys.sorted().joinToString("\n")
+        state["h:$name"] = fnv(mergedKeys.sorted().joinToString("|"))
+        newRemoteHash?.let { state["r:$name"] = it }
+    }
+
+    private fun libKey(type: String, id: String) = type.lowercase() + "|" + id
+
+    private fun parseTvLibrary(file: JsonObject): Map<String, JsonObject> {
+        val arr = (file["library_items"] as? JsonObject)?.get("v") as? JsonArray ?: return emptyMap()
+        val out = LinkedHashMap<String, JsonObject>()
+        arr.forEach { el ->
+            val text = (el as? JsonPrimitive)?.contentOrNull ?: return@forEach
+            val o = runCatching { ForbiddenAccount.json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return@forEach
+            val id = o.str("id") ?: return@forEach
+            val type = o.str("type") ?: return@forEach
+            out[libKey(type, id)] = o
+        }
+        return out
+    }
+
+    /** The TV app's SavedLibraryItem, as Gson writes it. */
+    private fun LibraryItem.toTvLibraryJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("type", type)
+        put("name", name)
+        poster?.let { put("poster", it) }
+        put("posterShape", when (posterShape) {
+            PosterShape.Landscape -> "LANDSCAPE"
+            PosterShape.Square -> "SQUARE"
+            else -> "POSTER"
+        })
+        banner?.let { put("background", it) }
+        description?.let { put("description", it) }
+        releaseInfo?.let { put("releaseInfo", it) }
+        imdbRating?.toFloatOrNull()?.let { put("imdbRating", it) }
+        put("genres", buildJsonArray { genres.forEach { add(JsonPrimitive(it)) } })
+        addonBaseUrl?.let { put("addonBaseUrl", it) }
+        logo?.let { put("logo", it) }
+        put("addedAt", savedAtEpochMs)
+    }
+
+    private fun JsonObject.toLibraryItem(): LibraryItem? {
+        val id = str("id") ?: return null
+        val type = str("type") ?: return null
+        return LibraryItem(
+            id = id,
+            type = type,
+            name = str("name") ?: id,
+            poster = str("poster"),
+            banner = str("background"),
+            logo = str("logo"),
+            description = str("description"),
+            releaseInfo = str("releaseInfo"),
+            imdbRating = (this["imdbRating"] as? JsonPrimitive)?.floatOrNull?.let { r ->
+                if (r == r.toInt().toFloat()) r.toInt().toString() else r.toString()
+            },
+            genres = (this["genres"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+            posterShape = when (str("posterShape")) {
+                "LANDSCAPE" -> PosterShape.Landscape
+                "SQUARE" -> PosterShape.Square
+                else -> PosterShape.Poster
+            },
+            addonBaseUrl = str("addonBaseUrl"),
+            savedAtEpochMs = long("addedAt") ?: 0L,
+        )
+    }
 
     private suspend fun getFile(name: String): JsonObject? {
         val res = ForbiddenAccount.call(HttpMethod.Get, "/api/backup/file?name=$name", null)

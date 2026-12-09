@@ -354,6 +354,7 @@ object LibraryRepository {
         persist(result.snapshot)
         publish()
         pushToServer(result.snapshot)
+        com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
         return TrackingMembershipApplyResult()
     }
 
@@ -366,6 +367,7 @@ object LibraryRepository {
         persist(snapshot)
         publish()
         pushToServer(snapshot)
+        com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
     }
 
     fun remove(id: String) {
@@ -383,6 +385,7 @@ object LibraryRepository {
             persist(result.snapshot)
             publish()
             pushToServer(result.snapshot)
+            com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
         }
     }
 
@@ -396,7 +399,42 @@ object LibraryRepository {
             persist(result.snapshot)
             publish()
             pushToServer(result.snapshot)
+            com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
         }
+    }
+
+    /** Forbidden Video: this profile's saved items as last synced from the forbiddentv.com account. */
+    internal fun localItemsFor(profileId: Int): List<LibraryItem> {
+        val snap = localState.snapshot()
+        if (snap.hasLoaded && snap.token.profileId == profileId) return snap.items
+        val payload = LibraryStorage.loadPayload(profileId).orEmpty().trim()
+        return if (payload.isEmpty()) emptyList() else LibraryStoragePayloadCodec.decode(payload).items
+    }
+
+    /** Forbidden Video: replace this profile's saved items with the merged account copy (no cloud push). */
+    internal fun applyAccountLibrary(profileId: Int, items: List<LibraryItem>) {
+        val snap = localState.snapshot()
+        if (!snap.hasLoaded || snap.token.profileId != profileId) {
+            synchronized(persistenceLock) {
+                val payload = LibraryStorage.loadPayload(profileId).orEmpty().trim()
+                val stored = if (payload.isEmpty()) StoredLibraryPayload() else LibraryStoragePayloadCodec.decode(payload)
+                LibraryStorage.savePayload(
+                    profileId,
+                    LibraryStoragePayloadCodec.encodePayload(
+                        stored.copy(items = items.sortedByDescending(LibraryItem::savedAtEpochMs)),
+                    ),
+                )
+            }
+            return
+        }
+        val wanted = items.associateBy { libraryItemKey(it.id, it.type) }
+        snap.items.forEach { current ->
+            if (libraryItemKey(current.id, current.type) !in wanted) localState.remove(current.id, current.type)
+        }
+        val have = snap.items.associateBy { libraryItemKey(it.id, it.type) }
+        wanted.forEach { (key, item) -> if (key !in have) localState.upsert(item) }
+        persist(localState.snapshot())
+        publish()
     }
 
     fun isSaved(id: String, type: String? = null): Boolean {
