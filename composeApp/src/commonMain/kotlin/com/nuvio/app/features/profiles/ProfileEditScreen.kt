@@ -82,7 +82,8 @@ fun ProfileEditScreen(
     var avatarUrl by rememberSaveable { mutableStateOf(currentProfile?.avatarUrl.orEmpty()) }
     var selectedBackgroundId by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundId) }
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
-    var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
+    // Forbidden Video: every profile always uses the main profile's addons (no toggle).
+    var usesPrimaryAddons by rememberSaveable { mutableStateOf(true) }
     // Forbidden Video: kids age group (null = grown-up profile), shared with the TV app.
     var kidsAge by rememberSaveable { mutableStateOf(currentProfile?.let { ForbiddenKids.ageFor(it.profileIndex) }) }
     val canSetKids = (currentProfile?.profileIndex ?: 0) != 1 && ForbiddenKids.activeAge() == null
@@ -492,11 +493,6 @@ private fun ProfileIdentityCard(
                                 profileIndex?.let { stringResource(Res.string.profile_label_number, it) }
                                     ?: stringResource(Res.string.profile_unnamed)
                             },
-                            if (usesPrimaryAddons) {
-                                stringResource(Res.string.profile_primary_addons_on)
-                            } else {
-                                stringResource(Res.string.profile_primary_addons_off)
-                            },
                         ).joinToString("  |  "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -521,13 +517,6 @@ private fun ProfileIdentityCard(
                 value = name,
                 onValueChange = onNameChange,
                 placeholder = stringResource(Res.string.profile_name_placeholder),
-            )
-
-            ProfileOptionRow(
-                title = stringResource(Res.string.profile_use_primary_addons),
-                description = stringResource(Res.string.profile_use_primary_addons_description),
-                checked = usesPrimaryAddons,
-                onCheckedChange = onUsesPrimaryAddonsChange,
             )
         }
     }
