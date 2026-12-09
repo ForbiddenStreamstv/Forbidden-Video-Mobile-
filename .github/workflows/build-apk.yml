@@ -35,15 +35,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Android only installs an update signed with the same key as the installed app.
-      # Until a release key is added as repo secrets, keep the same debug key from build to build.
-      - name: Reuse the same signing key between builds
+      # The key lives in a fixed file kept between builds in the Actions cache. If the repo secret
+      # FV_KEYSTORE_B64 (base64 of a .jks, password "forbiddenvideo", alias "forbidden") is set,
+      # it wins and the cache isn't needed.
+      - name: Restore the signing key
+        id: keycache
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: forbidden-video-mobile-debug-keystore-v1
+          path: ~/fv-signing/forbidden.jks
+          key: forbidden-video-mobile-signing-key-v2
 
-      - name: Write local.properties
-        run: touch local.properties
+      - name: Set up the signing key
+        env:
+          FV_KEYSTORE_B64: ${{ secrets.FV_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/fv-signing
+          if [ -n "$FV_KEYSTORE_B64" ]; then
+            echo "$FV_KEYSTORE_B64" | base64 -d > ~/fv-signing/forbidden.jks
+          elif [ ! -f ~/fv-signing/forbidden.jks ]; then
+            echo "No signing key yet: making one (phones need one reinstall after this)."
+            keytool -genkeypair -keystore ~/fv-signing/forbidden.jks -storetype JKS \
+              -alias forbidden -keyalg RSA -keysize 2048 -validity 36500 \
+              -storepass forbiddenvideo -keypass forbiddenvideo \
+              -dname "CN=Forbidden Video, O=Forbidden Streams"
+          fi
+          keytool -list -v -keystore ~/fv-signing/forbidden.jks -storepass forbiddenvideo | grep -m1 SHA256
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$HOME/fv-signing/forbidden.jks"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=forbiddenvideo"
+            echo "NUVIO_RELEASE_KEY_ALIAS=forbidden"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=forbiddenvideo"
+          } > local.properties
 
       - name: Build release APKs
         run: |
