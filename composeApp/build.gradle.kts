@@ -587,6 +587,8 @@ kotlin {
             implementation(libs.supabase.functions)
             implementation(libs.supabase.storage)
             implementation(libs.supabase.realtime)
+            // Forbidden Video: watch party live channel to forbiddentv.com.
+            implementation("io.ktor:ktor-client-websockets:${libs.versions.ktor.get()}")
             implementation(libs.reorderable)
         }
         commonTest.dependencies {

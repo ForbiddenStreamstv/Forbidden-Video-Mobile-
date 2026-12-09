@@ -9,7 +9,6 @@ import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.sync.SyncClientIdentity
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
-import io.github.jan.supabase.realtime.Presence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,9 +71,8 @@ object PartyRepository {
     val sharedStream: StateFlow<PartyStream?> = _sharedStream.asStateFlow()
 
     private val _enabled = MutableStateFlow(true)
-    val available: StateFlow<Boolean> = combine(ServerConfigurationRepository.active, _enabled) { server, enabled ->
-        server.capabilities.watchParty && enabled
-    }.stateIn(scope, SharingStarted.Eagerly, ServerConfigurationRepository.active.value.capabilities.watchParty)
+    // Forbidden Video: parties run on forbiddentv.com, so they're available whenever signed in there.
+    val available: StateFlow<Boolean> = _enabled
 
     private var channel: PartyChannel? = null
     private var sessionScope: CoroutineScope? = null
@@ -90,7 +88,7 @@ object PartyRepository {
     init {
         scope.launch {
             AuthRepository.state.collect { auth ->
-                val signedIn = auth is AuthState.Authenticated && !auth.isAnonymous
+                val signedIn = auth is AuthState.Authenticated
                 if (!signedIn && _state.value.party != null) {
                     mutex.withLock { stopSession() }
                 }
@@ -109,7 +107,7 @@ object PartyRepository {
         get() = available.value
 
     val canUse: Boolean
-        get() = isSupported && (AuthRepository.state.value as? AuthState.Authenticated)?.isAnonymous == false
+        get() = isSupported && com.nuvio.app.core.fvaccount.ForbiddenAccount.isSignedIn
 
     fun nowMs(): Long = clock.nowMs()
 
@@ -374,14 +372,14 @@ object PartyRepository {
         }
     }
 
-    private fun onPresence(joins: Map<String, Presence>, leaves: Map<String, Presence>) {
+    private fun onPresence(joins: Map<String, JsonObject>, leaves: Map<String, JsonObject>) {
         val party = _state.value.party ?: return
         val presence = party.presence.toMutableMap()
         val left = leaves.keys.filter { it != party.memberId && it !in joins }
         presence -= left.toSet()
         joins.forEach { (key, value) ->
             if (key == party.memberId || key in presence) return@forEach
-            val decoded = decode(value.state, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
+            val decoded = decode(value, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
             presence[key] = decoded.copy(memberId = key)
             if (decoded.status == PartyMemberStatus.Ready) ignoredWaiting.remove(key)
         }
@@ -552,7 +550,6 @@ object PartyRepository {
     }
 
     private suspend fun refreshEnabled() {
-        if (!ServerConfigurationRepository.active.value.capabilities.watchParty) return
         val enabled = runRemote { PartyApi.enabled() } ?: return
         _enabled.value = enabled
         if (!enabled) finish(PartyEvent.Ended)
@@ -645,7 +642,8 @@ object PartyRepository {
         return PartyIdentity(
             deviceId = deviceId(),
             displayName = profile?.name?.trim()?.takeIf { it.isNotEmpty() }?.take(40) ?: DEFAULT_NAME,
-            avatarUrl = profile?.let { AvatarRepository.shareableImageUrl(it) }?.takeIf { it.startsWith("https://") && it.length <= 512 },
+            avatarUrl = profile?.let { AvatarRepository.shareableImageUrl(it) }
+                ?.takeIf { (it.startsWith("https://") || it.startsWith("file:///android_asset/avatars/")) && it.length <= 512 },
             avatarColor = profile?.avatarColorHex?.takeIf { COLOR_PATTERN.matches(it) },
             profileIndex = profile?.profileIndex,
         )
@@ -712,7 +710,7 @@ fun formatPartyCode(code: String): String =
     normalizePartyCode(code).let { if (it.length == PARTY_CODE_LENGTH) "${it.take(3)} ${it.drop(3)}" else it }
 
 fun partyInviteLink(code: String): String =
-    if (ServerConfigurationRepository.active.value.isCustom) "nuvio://party/$code" else "https://nuvio.tv/party/$code"
+    "https://forbiddentv.com/party/$code"
 
 const val PARTY_CODE_LENGTH = 6
 private const val PARTY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

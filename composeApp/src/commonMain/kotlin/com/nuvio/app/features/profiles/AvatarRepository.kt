@@ -81,6 +81,7 @@ object AvatarRepository {
         val storage = "${ServerConfigurationRepository.active.value.backendUrl}/storage/v1/object/"
         normalizedAvatarUrl(profile.avatarUrl)?.let { url -> return url.takeIf { it.startsWith(storage) } }
         val avatar = profile.avatarId?.let { id -> avatars.value.firstOrNull { it.id == id } } ?: return null
+        avatar.localImageUrl?.let { return it } // Forbidden Video: bundled avatar, same path on the TV
         if (!avatar.memberOnly) return avatar.storagePath.takeIf { it.isNotBlank() }?.let(::avatarStorageUrl)
         return try {
             SupabaseProvider.client.storage[MemberAvatarBucket].createSignedUrl(avatar.storagePath, 1.days)

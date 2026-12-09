@@ -58,15 +58,7 @@ internal fun LazyListScope.aboutSettingsContent(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                 }
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_licenses_attributions),
-                    description = stringResource(Res.string.about_licenses_attributions_subtitle),
-                    icon = SettingsPage.LicensesAttributions.icon,
-                    isTablet = isTablet,
-                    onClick = onLicensesAttributionsClick,
-                )
                 if (onCheckForUpdatesClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_root_check_updates_title),
                         description = stringResource(Res.string.compose_settings_root_check_updates_description),

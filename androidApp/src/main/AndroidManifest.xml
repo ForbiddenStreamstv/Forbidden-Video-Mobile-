@@ -89,7 +89,7 @@
 
                 <data
                     android:scheme="https"
-                    android:host="nuvio.tv"
+                    android:host="forbiddentv.com"
                     android:pathPrefix="/party/" />
             </intent-filter>
         </activity>

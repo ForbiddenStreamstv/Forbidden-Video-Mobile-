@@ -96,12 +96,6 @@ private fun AccountSettingsBody(
                         label = "Username",
                         value = state.email ?: "",
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Addons, profiles and watch progress are shared with your TV through forbiddentv.com.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 else -> {
                     Text(
