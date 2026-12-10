@@ -454,6 +454,8 @@ object SearchRepository {
     private fun buildDiscoverSources(addons: List<ManagedAddon>): List<DiscoverCatalogOption> =
         addons.mapNotNull { addon ->
             val manifest = addon.manifest ?: return@mapNotNull null
+            // Forbidden Video: the website's streaming catalogs only feed the Home previews.
+            if (com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(addon.manifestUrl)) return@mapNotNull null
             addon to manifest
         }.flatMap { (addon, manifest) ->
             manifest.catalogs

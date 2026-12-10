@@ -212,6 +212,8 @@ object HomeRepository {
             .mapNotNull { definition ->
                 val preference = preferences[definition.key]
                 if (preference?.enabled == false) return@mapNotNull null
+                // Forbidden Video: the website's streaming catalogs only feed the previews on top.
+                if (com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(definition.manifestUrl)) return@mapNotNull null
 
                 val section = cachedSections[definition.cacheKey]
                     ?.withPosterOverlay()
@@ -236,8 +238,15 @@ object HomeRepository {
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+            // Forbidden Video: the previews come from the website's streaming catalogs when they're
+            // loaded; otherwise from the catalogs picked as hero sources.
+            val siteHeroSources = currentDefinitions.filter {
+                com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(it.manifestUrl) &&
+                    cachedSections[it.cacheKey]?.items?.isNotEmpty() == true
+            }
+            siteHeroSources.ifEmpty {
+                currentDefinitions.filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+            }
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
