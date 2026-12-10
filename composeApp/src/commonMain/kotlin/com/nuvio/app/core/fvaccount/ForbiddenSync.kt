@@ -121,10 +121,14 @@ object ForbiddenSync {
             state["account"] = user
         }
 
-        // 1) Addons from the website (the built-in streaming catalogs first).
+        // 1) Addons from the website. Catalogs come only from the account's own addons: the
+        //    website's built-in "Streaming Services" catalogs are no longer added (and are dropped
+        //    if an older version added them). Kids profiles still load their age-filtered lists
+        //    from the website directly.
         ForbiddenAccount.addonUrls()?.let { urls ->
-            val all = listOf(ForbiddenAccount.builtInCatalogsUrl) +
-                urls.filterNot { it.trimEnd('/').equals(ForbiddenAccount.builtInCatalogsUrl, ignoreCase = true) }
+            fun norm(u: String) = u.trim().lowercase().substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
+            val builtIn = norm(ForbiddenAccount.builtInCatalogsUrl)
+            val all = urls.filterNot { norm(it) == builtIn }
             val ids = ProfileRepository.state.value.profiles.map { it.profileIndex }
             AddonRepository.applyAccountAddons(all, ids)
         }
