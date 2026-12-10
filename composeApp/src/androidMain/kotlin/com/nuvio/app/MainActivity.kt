@@ -79,6 +79,15 @@ import com.nuvio.app.features.watchprogress.WatchProgressStorage
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
 
+    // Forbidden Video: each time the app is opened, pull the account's addons, profiles and
+    // progress (every profile, kids too, uses the account's addons).
+    override fun onStart() {
+        super.onStart()
+        if (com.nuvio.app.core.fvaccount.ForbiddenAccount.isSignedIn) {
+            com.nuvio.app.core.fvaccount.ForbiddenSync.requestSync()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge(

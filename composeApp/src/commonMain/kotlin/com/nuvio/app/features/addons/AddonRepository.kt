@@ -480,14 +480,14 @@ object AddonRepository {
         AddonStorage.loadAddonEnabledStates(currentProfileId)
             .mapKeys { (url, _) -> ensureManifestSuffix(url) }
 
-    private fun resolveEffectiveProfileId(profileId: Int): Int {
-        val active = ProfileRepository.state.value.activeProfile
-        return if (active != null && active.profileIndex != 1 && active.usesPrimaryAddons) 1 else profileId
-    }
+    // Forbidden Video: every profile (kids too) always uses the main profile's addons, which are
+    // the account's addons; a profile's own list is never used.
+    @Suppress("UNUSED_PARAMETER")
+    private fun resolveEffectiveProfileId(profileId: Int): Int = 1
 
     private fun isUsingPrimaryAddonsFromSecondaryProfile(): Boolean {
         val active = ProfileRepository.state.value.activeProfile
-        return active != null && active.profileIndex != 1 && active.usesPrimaryAddons
+        return active != null && active.profileIndex != 1
     }
 }
 
