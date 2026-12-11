@@ -212,8 +212,9 @@ object HomeRepository {
             .mapNotNull { definition ->
                 val preference = preferences[definition.key]
                 if (preference?.enabled == false) return@mapNotNull null
-                // Forbidden Video: the website's streaming catalogs only feed the previews on top.
-                if (com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(definition.manifestUrl)) return@mapNotNull null
+                // Forbidden Video: kids profiles show only the website's kids rows (fvk-*); grown-up
+                // profiles never do, and the streaming catalogs only feed the previews on top.
+                if (!definition.isRowForActiveProfile()) return@mapNotNull null
 
                 val section = cachedSections[definition.cacheKey]
                     ?.withPosterOverlay()
@@ -240,8 +241,10 @@ object HomeRepository {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
             // Forbidden Video: the previews come from the website's streaming catalogs when they're
             // loaded; otherwise from the catalogs picked as hero sources.
+            val kids = com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null
             val siteHeroSources = currentDefinitions.filter {
                 com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(it.manifestUrl) &&
+                    (if (kids) it.catalogId.startsWith("fvk-popular-") else !it.catalogId.startsWith("fvk-")) &&
                     cachedSections[it.cacheKey]?.items?.isNotEmpty() == true
             }
             siteHeroSources.ifEmpty {
@@ -279,7 +282,7 @@ object HomeRepository {
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
-            maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+            maxItems = if (catalogId.startsWith("fvk-")) KIDS_ROW_FETCH_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
             forceRefresh = forceRefresh,
         )
         val items = if (pattern.isNotBlank()) {
@@ -503,13 +506,37 @@ private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
 private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
+private const val KIDS_ROW_FETCH_LIMIT = 60
+
+/**
+ * Forbidden Video: which catalogs are worth loading for the active profile. Kids: only the
+ * website's kids rows (fvk-*, pre-built and age-rated). Everyone else: never those; the
+ * website's streaming catalogs load too, but only for the previews on top (not as rows).
+ */
+private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
+    val site = com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)
+    return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
+        site && catalogId.startsWith("fvk-")
+    } else {
+        !site
+    }
+}
+
+private fun HomeCatalogDefinition.isLoadedForActiveProfile(): Boolean {
+    val site = com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)
+    return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
+        site && catalogId.startsWith("fvk-")
+    } else {
+        !catalogId.startsWith("fvk-")
+    }
+}
 private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
 
 private fun prioritizeDefinitions(
     definitions: List<HomeCatalogDefinition>,
     snapshot: HomeCatalogSettingsSnapshot,
 ): List<HomeCatalogDefinition> {
-    val orderedDefinitions = definitions.sortedBy { definition ->
+    val orderedDefinitions = definitions.filter { it.isLoadedForActiveProfile() }.sortedBy { definition ->
         snapshot.preferences[definition.key]?.order ?: Int.MAX_VALUE
     }
     val (priority, remainder) = orderedDefinitions.partition { definition ->

@@ -1226,10 +1226,10 @@ fun HomeScreen(
                                 item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
                                     HomeCatalogRowSection(
                                         section = section,
-                                        entries = section.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                        entries = section.items.take(section.previewLimit()),
                                         modifier = Modifier.padding(bottom = 12.dp),
                                         sectionPadding = homeSectionPadding,
-                                        onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
+                                        onViewAllClick = if (section.canOpenCatalog(section.previewLimit())) {
                                             onCatalogClick?.let { { it(section) } }
                                         } else {
                                             null
@@ -1305,6 +1305,9 @@ private fun LazyListScope.homeContinueWatchingSections(
 }
 
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
+
+/** Forbidden Video: kids rows (fvk-*) show many more posters right on Home. */
+private fun HomeCatalogSection.previewLimit(): Int = if (":fvk-" in key) 60 else HOME_CATALOG_PREVIEW_LIMIT
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"
 private const val HOME_UPCOMING_SECTION_KEY = "home_upcoming"
 internal const val HomeContinueWatchingMaxRecentProgressItems = 300
