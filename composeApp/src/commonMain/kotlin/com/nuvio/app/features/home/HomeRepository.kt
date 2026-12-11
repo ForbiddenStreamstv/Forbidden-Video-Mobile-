@@ -518,16 +518,25 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
     return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
         site && catalogId.startsWith("fvk-")
     } else {
-        !site
+        !site && !isDebridCloudRow()
     }
 }
+
+// Forbidden Video: debrid-account rows (Premiumize, TorBox — e.g. Torrentio's "your downloads" catalogs)
+// never show on Home.
+private val DEBRID_CLOUD_WORDS = listOf("premiumize", "torbox")
+
+private fun HomeCatalogDefinition.isDebridCloudRow(): Boolean =
+    listOf(addonName, catalogName, catalogId, defaultTitle).any { field ->
+        DEBRID_CLOUD_WORDS.any { field.contains(it, ignoreCase = true) }
+    }
 
 private fun HomeCatalogDefinition.isLoadedForActiveProfile(): Boolean {
     val site = com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)
     return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
         site && catalogId.startsWith("fvk-")
     } else {
-        !catalogId.startsWith("fvk-")
+        !catalogId.startsWith("fvk-") && !isDebridCloudRow()
     }
 }
 private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
