@@ -20,11 +20,14 @@ data class NuvioProfile(
     @SerialName("profile_background_url") val profileBackgroundUrl: String? = null,
     @SerialName("uses_primary_addons") val usesPrimaryAddons: Boolean = false,
     @SerialName("uses_primary_plugins") val usesPrimaryPlugins: Boolean = false,
-    @SerialName("pin_enabled") val pinEnabled: Boolean = false,
+    @SerialName("pin_enabled") internal val pinEnabledSaved: Boolean = false,
     @SerialName("pin_locked_until") val pinLockedUntil: String? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("updated_at") val updatedAt: String = "",
-)
+) {
+    /** Forbidden Video: profiles have no PINs (a saved "pin_enabled" is ignored). */
+    val pinEnabled: Boolean get() = false
+}
 
 @Serializable
 data class ProfilePushPayload(

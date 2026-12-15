@@ -27,28 +27,8 @@ class ProfileSelectionRoutingTest {
     }
 
     @Test
-    fun `locked profile requests verification without selecting`() {
-        val profile = NuvioProfile(profileIndex = 2, pinEnabled = true)
-        var pinRequests = 0
-        var selectionRequests = 0
-
-        routeProfileSelection(
-            profile = profile,
-            isEditMode = false,
-            activeProfileIndex = 1,
-            onEditProfile = {},
-            onActiveProfileSelected = { error("Another profile should not show an active profile toast") },
-            onPinRequired = { pinRequests += 1 },
-            onProfileSelected = { selectionRequests += 1 },
-        )
-
-        assertEquals(1, pinRequests)
-        assertEquals(0, selectionRequests)
-    }
-
-    @Test
     fun `edit mode routes only to profile editing`() {
-        val profile = NuvioProfile(profileIndex = 2, pinEnabled = true)
+        val profile = NuvioProfile(profileIndex = 2, pinEnabledSaved = true)
         var editRequests = 0
         var pinRequests = 0
         var selectionRequests = 0
@@ -71,7 +51,7 @@ class ProfileSelectionRoutingTest {
     @Test
     fun `active profile only requests a toast with its name`() {
         for (pinEnabled in listOf(false, true)) {
-            val profile = NuvioProfile(profileIndex = 2, name = "Alex", pinEnabled = pinEnabled)
+            val profile = NuvioProfile(profileIndex = 2, name = "Alex", pinEnabledSaved = pinEnabled)
             val requests = mutableListOf<String>()
 
             routeProfileSelection(
@@ -91,7 +71,7 @@ class ProfileSelectionRoutingTest {
     @Test
     fun `startup selection still allows entering a profile`() {
         for (pinEnabled in listOf(false, true)) {
-            val profile = NuvioProfile(profileIndex = 1, pinEnabled = pinEnabled)
+            val profile = NuvioProfile(profileIndex = 1, pinEnabledSaved = pinEnabled)
             val requests = mutableListOf<String>()
 
             routeProfileSelection(
