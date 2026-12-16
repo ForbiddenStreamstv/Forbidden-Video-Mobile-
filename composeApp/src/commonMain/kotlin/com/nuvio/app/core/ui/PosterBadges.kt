@@ -65,7 +65,8 @@ import kotlinx.serialization.json.put
 object PosterBadgeStore {
     data class Badge(val cert: String, val rating: Double?, val genre: String, val year: String, val tag: String?)
 
-    private const val KEY_ENABLED = "poster_badges_enabled"
+    // Off by default since posters come styled from Posters+ (FORBIDDEN_POSTER_PATTERN).
+    private const val KEY_ENABLED = "poster_badges_enabled_v2"
     private const val BATCH = 40
 
     private val badges = mutableStateMapOf<String, Badge>()
@@ -74,7 +75,7 @@ object PosterBadgeStore {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
 
-    var enabled by mutableStateOf(FvStorage.getString(KEY_ENABLED) != "0")
+    var enabled by mutableStateOf(FvStorage.getString(KEY_ENABLED) == "1")
         private set
 
     fun changeEnabled(on: Boolean) {

@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object CustomPosterUrlRepository {
-    private val _pattern = MutableStateFlow("")
+    private val _pattern = MutableStateFlow(FORBIDDEN_POSTER_PATTERN)
     val pattern: StateFlow<String> = _pattern.asStateFlow()
 
     private val _enabledScreens = MutableStateFlow(CustomPosterScreen.ALL)
@@ -24,23 +24,23 @@ object CustomPosterUrlRepository {
 
     fun clearLocalState() {
         hasLoaded = false
-        _pattern.value = ""
+        _pattern.value = FORBIDDEN_POSTER_PATTERN
         _enabledScreens.value = CustomPosterScreen.ALL
     }
 
     fun setPattern(pattern: String) {
         ensureLoaded()
-        val trimmed = pattern.trim()
+        val trimmed = pattern.trim().ifBlank { FORBIDDEN_POSTER_PATTERN }
         if (_pattern.value == trimmed) return
         _pattern.value = trimmed
-        CustomPosterUrlStorage.savePattern(trimmed.ifBlank { null })
+        CustomPosterUrlStorage.savePattern(trimmed.takeIf { it != FORBIDDEN_POSTER_PATTERN })
         com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
     }
 
     fun clearPattern() {
         ensureLoaded()
-        if (_pattern.value.isBlank()) return
-        _pattern.value = ""
+        if (_pattern.value == FORBIDDEN_POSTER_PATTERN) return
+        _pattern.value = FORBIDDEN_POSTER_PATTERN
         CustomPosterUrlStorage.savePattern(null)
         com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
     }
@@ -67,7 +67,8 @@ object CustomPosterUrlRepository {
 
     private fun loadFromDisk() {
         hasLoaded = true
-        _pattern.value = CustomPosterUrlStorage.loadPattern().orEmpty().trim()
+        // Forbidden Video: the shared Posters+ style unless this profile set its own pattern.
+        _pattern.value = CustomPosterUrlStorage.loadPattern()?.trim()?.ifBlank { null } ?: FORBIDDEN_POSTER_PATTERN
         _enabledScreens.value = CustomPosterScreen.fromKeys(CustomPosterUrlStorage.loadEnabledScreens())
     }
 }
