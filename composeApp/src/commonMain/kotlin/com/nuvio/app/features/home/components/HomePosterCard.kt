@@ -48,6 +48,8 @@ fun HomePosterCard(
         isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
         onClick = onClick,
         onLongClick = onLongClick,
+        // Forbidden Video poster badges (rating, genre · ★, "#8 Today" …), portrait posters only.
+        badges = if (isLandscapeMode) null else ({ com.nuvio.app.core.ui.PosterBadgeOverlay(item) }),
     )
 }
 

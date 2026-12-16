@@ -779,6 +779,12 @@ private fun PosterCardStyleControls(
             checked = catalogLandscapeModeEnabled,
             onCheckedChange = onCatalogLandscapeModeChange,
         )
+        // Forbidden Video poster badges (rating, genre · ★, "#8 Today", "In Cinema", "New").
+        PosterToggleRow(
+            title = "Poster badges",
+            checked = com.nuvio.app.core.ui.PosterBadgeStore.enabled,
+            onCheckedChange = { com.nuvio.app.core.ui.PosterBadgeStore.setEnabled(it) },
+        )
         PosterToggleRow(
             title = stringResource(Res.string.settings_poster_hide_labels),
             checked = hideLabelsEnabled,

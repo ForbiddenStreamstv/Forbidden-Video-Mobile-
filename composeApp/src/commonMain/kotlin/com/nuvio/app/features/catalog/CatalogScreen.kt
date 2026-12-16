@@ -346,6 +346,10 @@ private fun CatalogPosterTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            // Forbidden Video poster badges (rating, genre · ★, "#8 Today" …).
+            if (item.posterShape == com.nuvio.app.features.home.PosterShape.Poster) {
+                com.nuvio.app.core.ui.PosterBadgeOverlay(item)
+            }
             NuvioPosterWatchedOverlay(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
