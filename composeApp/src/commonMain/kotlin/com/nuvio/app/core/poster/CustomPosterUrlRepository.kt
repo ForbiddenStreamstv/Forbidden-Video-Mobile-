@@ -67,8 +67,9 @@ object CustomPosterUrlRepository {
 
     private fun loadFromDisk() {
         hasLoaded = true
-        // Forbidden Video: the shared Posters+ style unless this profile set its own pattern.
-        _pattern.value = CustomPosterUrlStorage.loadPattern()?.trim()?.ifBlank { null } ?: FORBIDDEN_POSTER_PATTERN
-        _enabledScreens.value = CustomPosterScreen.fromKeys(CustomPosterUrlStorage.loadEnabledScreens())
+        // Forbidden Video: every account and profile uses the shared Posters+ style on every screen;
+        // a pattern or screen choice saved on a profile (or restored from a backup) is ignored.
+        _pattern.value = FORBIDDEN_POSTER_PATTERN
+        _enabledScreens.value = CustomPosterScreen.ALL
     }
 }
