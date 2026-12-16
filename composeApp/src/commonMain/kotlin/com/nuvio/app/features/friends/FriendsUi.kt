@@ -1,7 +1,10 @@
 package com.nuvio.app.features.friends
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,12 +77,12 @@ fun RecommendToFriendsDialog(target: RecommendTarget, onDismiss: () -> Unit) {
         val list = friends
         when {
             sentTo != null -> {
-                Text("Sent to ${sentTo!!.joinToString(", ")}. It shows up on their Home page.")
+                Text("Sent to ${sentTo!!.joinToString(", ")}. It shows up on their Friends page.")
                 DialogButtons { DialogButton("Done", onDismiss, style = DialogButtonStyle.Primary) }
             }
             list == null -> Text("Loading your friends…")
             list.isEmpty() -> {
-                Text(error ?: "You don't have any friends added yet. Add them in Settings → Friends.")
+                Text(error ?: "You don't have any friends added yet. Add them from the Friends tab.")
                 DialogButtons { DialogButton("Close", onDismiss) }
             }
             else -> {
@@ -177,6 +180,7 @@ fun FriendsScreen(
         com.nuvio.app.core.ui.FriendsBadge.refresh()
         com.nuvio.app.core.ui.FriendsBadge.markSeen()
     }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -193,6 +197,7 @@ fun FriendsScreen(
                 androidx.compose.runtime.key(openCount) { FriendsBody(onOpenTitle = onOpenTitle) }
             }
         }
+    }
     }
 }
 
@@ -245,7 +250,12 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
                         selected = false,
                         onClick = { action = FriendAction.Friend(name) },
                     )
-                    if (onOpenTitle != null) FriendRecommendationRows(fromFriend, onOpenTitle)
+                    if (onOpenTitle != null) FriendRecommendationRows(fromFriend, onOpenTitle) { rec ->
+                        scope.launch {
+                            ForbiddenFriends.dismiss(rec.rid).onSuccess { recs = recs.filter { it.rid != rec.rid } }
+                                .onFailure { message = it.message }
+                        }
+                    }
                 }
             }
             if (current.outgoing.isNotEmpty()) {
@@ -365,7 +375,11 @@ fun FriendRequestPopup(profileKey: Any?, onOpenFriends: () -> Unit) {
 
 /** Forbidden Video: one friend's recommendations, split into Movies and TV Shows rows. */
 @Composable
-private fun FriendRecommendationRows(recs: List<ForbiddenFriends.Rec>, onOpenTitle: (RecommendTarget) -> Unit) {
+private fun FriendRecommendationRows(
+    recs: List<ForbiddenFriends.Rec>,
+    onOpenTitle: (RecommendTarget) -> Unit,
+    onRemove: (ForbiddenFriends.Rec) -> Unit,
+) {
     if (recs.isEmpty()) {
         Text(
             "No recommendations yet",
@@ -378,13 +392,28 @@ private fun FriendRecommendationRows(recs: List<ForbiddenFriends.Rec>, onOpenTit
     val movies = recs.filter { it.type != "series" }
     val shows = recs.filter { it.type == "series" }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-        if (movies.isNotEmpty()) RecRow("Movies", movies, onOpenTitle)
-        if (shows.isNotEmpty()) RecRow("TV Shows", shows, onOpenTitle)
+        if (movies.isNotEmpty()) RecRow("Movies", movies, onOpenTitle, onRemove)
+        if (shows.isNotEmpty()) RecRow("TV Shows", shows, onOpenTitle, onRemove)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecRow(title: String, list: List<ForbiddenFriends.Rec>, onOpenTitle: (RecommendTarget) -> Unit) {
+private fun RecRow(
+    title: String,
+    list: List<ForbiddenFriends.Rec>,
+    onOpenTitle: (RecommendTarget) -> Unit,
+    onRemove: (ForbiddenFriends.Rec) -> Unit,
+) {
+    var removeTarget by remember { mutableStateOf<ForbiddenFriends.Rec?>(null) }
+    removeTarget?.let { rec ->
+        DialogSurface(onDismissRequest = { removeTarget = null }, title = rec.name, message = "Recommended by ${rec.from}") {
+            DialogButtons {
+                DialogButton("Cancel", { removeTarget = null })
+                DialogButton("Remove from list", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
+            }
+        }
+    }
     Text("$title (${list.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list.size) { index ->
@@ -393,8 +422,12 @@ private fun RecRow(title: String, list: List<ForbiddenFriends.Rec>, onOpenTitle:
                 modifier = Modifier
                     .width(104.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .clickable { onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster)) },
+                    .combinedClickable(
+                        onClick = { onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster)) },
+                        onLongClick = { removeTarget = rec },
+                    ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
@@ -415,9 +448,25 @@ private fun RecRow(title: String, list: List<ForbiddenFriends.Rec>, onOpenTitle:
                         Text(rec.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
                     }
                 }
-                Text(rec.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    rec.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 rec.note?.let {
-                    Text("“$it”", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8BFF4A), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "“$it”",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF8BFF4A),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

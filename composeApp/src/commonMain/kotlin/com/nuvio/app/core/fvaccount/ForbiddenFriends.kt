@@ -23,6 +23,7 @@ object ForbiddenFriends {
 
     /** A title a friend sent. */
     data class Rec(
+        val rid: Long,
         val from: String,
         val id: String,
         val type: String,
@@ -38,6 +39,7 @@ object ForbiddenFriends {
             fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
             val id = str("id")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             Rec(
+                rid = str("rid")?.toLongOrNull() ?: 0L,
                 from = str("from").orEmpty(),
                 id = id,
                 type = str("type") ?: "movie",
@@ -48,6 +50,10 @@ object ForbiddenFriends {
             )
         }
     }
+
+    /** Take one recommendation off your Friends page. */
+    suspend fun dismiss(rid: Long): Result<Unit> =
+        call(HttpMethod.Post, "/api/recommendations/dismiss", JsonObject(mapOf("rid" to JsonPrimitive(rid)))).map { }
 
     val QUICK_NOTES = listOf(
         "You'll love this",
