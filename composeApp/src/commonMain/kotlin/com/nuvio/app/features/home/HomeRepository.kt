@@ -522,7 +522,8 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
     return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
         site && catalogId.startsWith("fvk-")
     } else {
-        (!site || catalogId.startsWith("fv-week-") || catalogId.startsWith("fv-friends-")) && !isDebridCloudRow()
+        // (Friends' recommendations live on the Friends tab, not Home.)
+        (!site || catalogId.startsWith("fv-week-")) && !isDebridCloudRow()
     }
 }
 

@@ -1,5 +1,16 @@
 package com.nuvio.app.features.friends
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -153,7 +164,19 @@ fun FriendsDialog(onDismiss: () -> Unit) {
 
 /** Forbidden Video: the Friends tab in the bottom bar. */
 @Composable
-fun FriendsScreen(modifier: Modifier = Modifier) {
+fun FriendsScreen(
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = true,
+    onOpenTitle: (RecommendTarget) -> Unit = {},
+) {
+    // The tab may stay mounted in the background: reload and clear the bubble each time it's opened.
+    var openCount by remember { mutableStateOf(0) }
+    LaunchedEffect(isSelected) {
+        if (!isSelected) return@LaunchedEffect
+        openCount++
+        com.nuvio.app.core.ui.FriendsBadge.refresh()
+        com.nuvio.app.core.ui.FriendsBadge.markSeen()
+    }
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -166,24 +189,28 @@ fun FriendsScreen(modifier: Modifier = Modifier) {
         if (!ForbiddenFriends.isAvailable()) {
             Text("Friends aren't available on this profile.", style = MaterialTheme.typography.bodyLarge)
         } else {
-            FriendsBody()
+            if (openCount > 0) {
+                androidx.compose.runtime.key(openCount) { FriendsBody(onOpenTitle = onOpenTitle) }
+            }
         }
     }
 }
 
 private const val FRIENDS_BLURB =
-    "Add friends by their Forbidden Video username. Friends can send each other movies and shows; they show up in \"Recommended by Friends\" on Home."
+    "Add friends by their Forbidden Video username. Movies and shows your friends send you show up under their name here."
 
 @Composable
-private fun FriendsBody() {
+private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<ForbiddenFriends.Lists?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var action by remember { mutableStateOf<FriendAction?>(null) }
     var busy by remember { mutableStateOf(false) }
 
+    var recs by remember { mutableStateOf<List<ForbiddenFriends.Rec>>(emptyList()) }
     LaunchedEffect(Unit) {
         ForbiddenFriends.list().onSuccess { lists = it }.onFailure { message = it.message; lists = ForbiddenFriends.Lists() }
+        if (onOpenTitle != null) ForbiddenFriends.recommendations().onSuccess { recs = it }
     }
 
     fun run(block: suspend () -> Result<ForbiddenFriends.Lists>, done: String? = null) {
@@ -211,7 +238,14 @@ private fun FriendsBody() {
                 Text("Your friends (${current.friends.size})", style = MaterialTheme.typography.labelLarge)
                 if (current.friends.isEmpty()) Text("No friends yet.", style = MaterialTheme.typography.bodyMedium)
                 current.friends.forEach { name ->
-                    DialogOption(text = name, selected = false, onClick = { action = FriendAction.Friend(name) })
+                    val fromFriend = recs.filter { it.from.equals(name, ignoreCase = true) }
+                    DialogOption(
+                        text = name,
+                        description = if (onOpenTitle != null && fromFriend.isNotEmpty()) "${fromFriend.size} recommended" else null,
+                        selected = false,
+                        onClick = { action = FriendAction.Friend(name) },
+                    )
+                    if (onOpenTitle != null) FriendRecommendationRows(fromFriend, onOpenTitle)
                 }
             }
             if (current.outgoing.isNotEmpty()) {
@@ -325,6 +359,67 @@ fun FriendRequestPopup(profileKey: Any?, onOpenFriends: () -> Unit) {
         DialogButtons {
             DialogButton("Later", { next() })
             DialogButton("Open Friends", { next(); onOpenFriends() })
+        }
+    }
+}
+
+/** Forbidden Video: one friend's recommendations, split into Movies and TV Shows rows. */
+@Composable
+private fun FriendRecommendationRows(recs: List<ForbiddenFriends.Rec>, onOpenTitle: (RecommendTarget) -> Unit) {
+    if (recs.isEmpty()) {
+        Text(
+            "No recommendations yet",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        )
+        return
+    }
+    val movies = recs.filter { it.type != "series" }
+    val shows = recs.filter { it.type == "series" }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        if (movies.isNotEmpty()) RecRow("Movies", movies, onOpenTitle)
+        if (shows.isNotEmpty()) RecRow("TV Shows", shows, onOpenTitle)
+    }
+}
+
+@Composable
+private fun RecRow(title: String, list: List<ForbiddenFriends.Rec>, onOpenTitle: (RecommendTarget) -> Unit) {
+    Text("$title (${list.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(list.size) { index ->
+            val rec = list[index]
+            Column(
+                modifier = Modifier
+                    .width(104.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .clickable { onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster)) },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (rec.poster != null) {
+                        coil3.compose.AsyncImage(
+                            model = rec.poster,
+                            contentDescription = rec.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(rec.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+                    }
+                }
+                Text(rec.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                rec.note?.let {
+                    Text("“$it”", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8BFF4A), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

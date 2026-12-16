@@ -160,7 +160,20 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.Friends -> {
-                com.nuvio.app.features.friends.FriendsScreen(modifier = Modifier.fillMaxSize())
+                com.nuvio.app.features.friends.FriendsScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    isSelected = selectedTab == AppScreenTab.Friends,
+                    onOpenTitle = { target ->
+                        actions.onPosterClick?.invoke(
+                            com.nuvio.app.features.home.MetaPreview(
+                                id = target.id,
+                                type = target.type,
+                                name = target.name,
+                                poster = target.poster,
+                            ),
+                        )
+                    },
+                )
             }
 
             AppScreenTab.Settings -> {

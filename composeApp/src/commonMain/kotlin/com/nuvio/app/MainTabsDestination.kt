@@ -83,6 +83,15 @@ internal fun MainTabsDestination(
         val activeProfileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
         val profileIndex = activeProfileState.activeProfile?.profileIndex
         val showFriendsTab = remember(profileIndex) { com.nuvio.app.core.fvaccount.ForbiddenFriends.isAvailable() }
+        // Forbidden Video: keep the Friends tab bubble up to date (now, then every 5 minutes).
+        androidx.compose.runtime.LaunchedEffect(profileIndex, initialHomeReady) {
+            if (!initialHomeReady) return@LaunchedEffect
+            kotlinx.coroutines.delay(3000)
+            while (true) {
+                com.nuvio.app.core.ui.FriendsBadge.refresh()
+                kotlinx.coroutines.delay(5 * 60_000L)
+            }
+        }
         // Forbidden Video: pop-up for new friend requests when the app opens.
         if (initialHomeReady) {
             com.nuvio.app.features.friends.FriendRequestPopup(

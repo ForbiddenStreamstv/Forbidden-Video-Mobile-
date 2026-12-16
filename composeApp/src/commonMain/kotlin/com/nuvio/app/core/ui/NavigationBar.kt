@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -252,14 +253,22 @@ private class NuvioNavigationBarScopeImpl(
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    modifier = Modifier
-                        .size(iconSize)
-                        .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    tint = if (selected) Color.White else iconColor,
-                )
+                androidx.compose.foundation.layout.Box {
+                    Icon(
+                        modifier = Modifier
+                            .size(iconSize)
+                            .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = if (selected) Color.White else iconColor,
+                    )
+                    // Forbidden Video: new friends' recommendations.
+                    if (contentDescription == "Friends") {
+                        FriendsBadgeBubble(
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
+                        )
+                    }
+                }
                 NavItemLabel(label = label, labelFraction = labelFraction, iconColor = iconColor, selected = selected, compactSize = compactSize)
             }
         }

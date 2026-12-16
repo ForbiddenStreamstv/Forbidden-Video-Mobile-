@@ -21,6 +21,34 @@ object ForbiddenFriends {
         val outgoing: List<String> = emptyList(),
     )
 
+    /** A title a friend sent. */
+    data class Rec(
+        val from: String,
+        val id: String,
+        val type: String,
+        val name: String,
+        val poster: String?,
+        val note: String?,
+        val at: Long,
+    )
+
+    suspend fun recommendations(): Result<List<Rec>> = call(HttpMethod.Get, "/api/recommendations", null).map { body ->
+        (body["items"] as? JsonArray).orEmpty().mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
+            val id = str("id")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            Rec(
+                from = str("from").orEmpty(),
+                id = id,
+                type = str("type") ?: "movie",
+                name = str("name").orEmpty(),
+                poster = str("poster")?.takeIf { it.startsWith("http") },
+                note = str("note")?.takeIf(String::isNotBlank),
+                at = str("at")?.toLongOrNull() ?: 0L,
+            )
+        }
+    }
+
     val QUICK_NOTES = listOf(
         "You'll love this",
         "Must watch!",
