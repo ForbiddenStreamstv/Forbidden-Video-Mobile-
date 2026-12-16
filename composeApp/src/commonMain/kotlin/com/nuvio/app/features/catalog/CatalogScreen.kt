@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.ui.PosterBadgeOverlay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -348,7 +349,7 @@ private fun CatalogPosterTile(
             }
             // Forbidden Video poster badges (rating, genre · ★, "#8 Today" …).
             if (item.posterShape == com.nuvio.app.features.home.PosterShape.Poster) {
-                com.nuvio.app.core.ui.PosterBadgeOverlay(item)
+                PosterBadgeOverlay(item)
             }
             NuvioPosterWatchedOverlay(
                 isWatched = isWatched,

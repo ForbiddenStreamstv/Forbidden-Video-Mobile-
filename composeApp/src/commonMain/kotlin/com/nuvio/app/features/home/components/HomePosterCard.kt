@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.PosterBadgeOverlay
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
@@ -49,7 +50,7 @@ fun HomePosterCard(
         onClick = onClick,
         onLongClick = onLongClick,
         // Forbidden Video poster badges (rating, genre · ★, "#8 Today" …), portrait posters only.
-        badges = if (isLandscapeMode) null else ({ com.nuvio.app.core.ui.PosterBadgeOverlay(item) }),
+        badges = if (isLandscapeMode) null else ({ PosterBadgeOverlay(item) }),
     )
 }
 
