@@ -5,6 +5,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,7 +63,7 @@ import kotlinx.serialization.json.put
  * Can be turned off in Settings → Poster customization ("Poster badges").
  */
 object PosterBadgeStore {
-    data class Badge(val cert: String, val rating: Double?, val genre: String, val tag: String?)
+    data class Badge(val cert: String, val rating: Double?, val genre: String, val year: String, val tag: String?)
 
     private const val KEY_ENABLED = "poster_badges_enabled"
     private const val BATCH = 40
@@ -107,6 +117,7 @@ object PosterBadgeStore {
                     cert = o.str("cert").orEmpty(),
                     rating = (o["rating"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0.0 },
                     genre = o.str("genre").orEmpty(),
+                    year = o.str("year").orEmpty(),
                     tag = o.str("tag")?.ifBlank { null },
                 )
             } else {
@@ -123,10 +134,14 @@ object PosterBadgeStore {
     private fun isLookupId(id: String) = TT.matches(id) || TMDB.matches(id)
 }
 
-private val SLIME = Color(0xFF8BFF4A)
-private val BADGE_DARK = Color(0xE6101410)
+private val RIBBON_BLUE = Color(0xFF6FB2FF)
+private val YEAR_REGEX = Regex("(19|20)\\d{2}")
 
-/** Draws the badges over a poster. Call inside the poster's Box, after the image. */
+/**
+ * Draws the badges over a poster (call inside the poster's Box, after the image): age rating as an
+ * outlined chip top-left, the tag as a black ribbon with blue edges across the top-right corner, and
+ * "Genre · Year" along the bottom.
+ */
 @Composable
 fun BoxScope.PosterBadgeOverlay(item: MetaPreview) {
     if (!PosterBadgeStore.enabled) return
@@ -135,73 +150,92 @@ fun BoxScope.PosterBadgeOverlay(item: MetaPreview) {
     val b = PosterBadgeStore.badge(id)
 
     val cert = item.ageRating?.takeIf { it.isNotBlank() } ?: b?.cert?.takeIf { it.isNotBlank() }
-    val rating = item.imdbRating?.toDoubleOrNull()?.takeIf { it > 0.0 } ?: b?.rating
     val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() } ?: b?.genre?.takeIf { it.isNotBlank() }
+    val year = item.releaseInfo?.let { YEAR_REGEX.find(it)?.value } ?: b?.year?.takeIf { it.length == 4 }
     val tag = b?.tag
-    val ratingText = rating?.let { r -> "★ " + (kotlin.math.round(r * 10) / 10).toString() }
-    val bottomLine = listOfNotNull(genre, ratingText).joinToString(" · ")
+    val bottomLine = listOfNotNull(genre, year).joinToString(" · ")
     if (tag == null && cert == null && bottomLine.isEmpty()) return
 
-    if (tag != null) {
-        Text(
-            text = tag,
-            color = Color.Black,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .background(SLIME, RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp))
-                .padding(horizontal = 7.dp, vertical = 2.dp)
-        )
-    }
-    if (cert != null || bottomLine.isNotEmpty()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithCache {
-                    val gradient = Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            0.6f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = 0.85f)
+    BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+        val w = maxWidth
+        if (bottomLine.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithCache {
+                        val gradient = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Transparent,
+                                0.66f to Color.Transparent,
+                                1.0f to Color.Black.copy(alpha = 0.82f)
+                            )
                         )
-                    )
-                    onDrawBehind { drawRect(gradient) }
-                }
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            if (cert != null) {
-                Text(
-                    text = cert,
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                        onDrawBehind { drawRect(gradient) }
+                    }
+            )
+            Text(
+                text = bottomLine,
+                color = Color(0xFFE4E4E4),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 5.dp, end = 5.dp, bottom = 8.dp)
+            )
+        }
+        if (cert != null) {
+            Text(
+                text = cert,
+                color = Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 6.dp)
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                    .border(1.2.dp, Color.White, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+            )
+        }
+        if (tag != null) {
+            // Ribbon across the top-right corner, like a "Blockbuster" sash.
+            val corner = w * 0.62f
+            val band = 15.dp
+            val inset = corner * 0.30f
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(corner)
+                    .clipToBounds()
+            ) {
+                val length = corner * 1.6f
+                Box(
                     modifier = Modifier
-                        .background(BADGE_DARK, RoundedCornerShape(4.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 4.dp, vertical = 1.dp)
-                )
-            }
-            if (bottomLine.isNotEmpty()) {
-                Text(
-                    text = bottomLine,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        .offset(x = corner - inset - length / 2, y = inset - band / 2)
+                        .requiredWidth(length)
+                        .height(band)
+                        .rotate(45f)
+                        .drawBehind {
+                            drawRect(Color.Black.copy(alpha = 0.92f))
+                            val line = 1.3.dp.toPx()
+                            drawRect(RIBBON_BLUE, size = Size(size.width, line))
+                            drawRect(RIBBON_BLUE, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = tag,
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
