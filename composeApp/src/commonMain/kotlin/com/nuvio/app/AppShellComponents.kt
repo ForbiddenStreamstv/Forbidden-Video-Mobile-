@@ -159,6 +159,10 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.Friends -> {
+                com.nuvio.app.features.friends.FriendsScreen(modifier = Modifier.fillMaxSize())
+            }
+
             AppScreenTab.Settings -> {
                 SettingsScreen(
                     modifier = Modifier.fillMaxSize(),

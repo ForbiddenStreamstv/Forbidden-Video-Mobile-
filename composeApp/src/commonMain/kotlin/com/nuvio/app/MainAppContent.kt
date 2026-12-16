@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -288,6 +289,8 @@ internal fun MainAppContent(
         val liquidGlassNativeTabBarSupported = remember { isLiquidGlassNativeTabBarSupported() }
         var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
         var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
+        // Forbidden Video: title picked with "Share with friends" in the poster long-press menu.
+        var shareWithFriendsTarget by remember { mutableStateOf<com.nuvio.app.features.friends.RecommendTarget?>(null) }
         var selectedPosterAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val posterOverlayHazeState = rememberHazeState()
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
@@ -442,6 +445,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Friends -> Unit
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -1919,7 +1923,20 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ),
+                        ) + if (com.nuvio.app.core.fvaccount.ForbiddenFriends.isAvailable()) listOf(
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.Share,
+                                label = "Share with friends",
+                                onSelected = {
+                                    shareWithFriendsTarget = com.nuvio.app.features.friends.RecommendTarget(
+                                        id = preview.id,
+                                        type = preview.type,
+                                        name = preview.name,
+                                        poster = preview.poster,
+                                    )
+                                },
+                            ),
+                        ) else emptyList(),
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
                             selectedPosterActionTarget = null
@@ -1927,6 +1944,13 @@ internal fun MainAppContent(
                         },
                     )
                 }
+            }
+
+            shareWithFriendsTarget?.let { target ->
+                com.nuvio.app.features.friends.RecommendToFriendsDialog(
+                    target = target,
+                    onDismiss = { shareWithFriendsTarget = null },
+                )
             }
 
             selectedContinueWatchingForActions?.let { item ->

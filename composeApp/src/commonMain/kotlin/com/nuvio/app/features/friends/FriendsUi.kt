@@ -2,6 +2,10 @@ package com.nuvio.app.features.friends
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,9 +136,46 @@ private sealed interface FriendAction {
     data class Friend(val name: String) : FriendAction
 }
 
-/** Forbidden Video: the Friends screen (add by username, answer requests, remove friends). */
+/** Forbidden Video: Friends as a dialog (from Settings). */
 @Composable
 fun FriendsDialog(onDismiss: () -> Unit) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = "Friends",
+        message = FRIENDS_BLURB,
+    ) {
+        Column(modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            FriendsBody()
+        }
+        DialogButtons { DialogButton("Close", onDismiss) }
+    }
+}
+
+/** Forbidden Video: the Friends tab in the bottom bar. */
+@Composable
+fun FriendsScreen(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Friends", style = MaterialTheme.typography.headlineMedium)
+        Text(FRIENDS_BLURB, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!ForbiddenFriends.isAvailable()) {
+            Text("Friends aren't available on this profile.", style = MaterialTheme.typography.bodyLarge)
+        } else {
+            FriendsBody()
+        }
+    }
+}
+
+private const val FRIENDS_BLURB =
+    "Add friends by their Forbidden Video username. Friends can send each other movies and shows; they show up in \"Recommended by Friends\" on Home."
+
+@Composable
+private fun FriendsBody() {
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<ForbiddenFriends.Lists?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -155,15 +196,8 @@ fun FriendsDialog(onDismiss: () -> Unit) {
     }
 
     val current = lists ?: ForbiddenFriends.Lists()
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        title = "Friends",
-        message = "Add friends by their Forbidden Video username. Friends can send each other movies and shows; they show up in \"Recommended by Friends\" on Home.",
-    ) {
-        Column(
-            modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    androidx.compose.foundation.layout.Box {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DialogButton("Add a friend", { action = FriendAction.Add }, style = DialogButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (lists == null) Text("Loading…")
@@ -187,7 +221,6 @@ fun FriendsDialog(onDismiss: () -> Unit) {
                 }
             }
         }
-        DialogButtons { DialogButton("Close", onDismiss) }
     }
 
     when (val a = action) {
@@ -243,6 +276,55 @@ fun FriendsDialog(onDismiss: () -> Unit) {
                 DialogButton("Back", { action = null })
                 DialogButton("Remove", { run({ ForbiddenFriends.remove(a.name) }, "Removed ${a.name}") }, style = DialogButtonStyle.Destructive, loading = busy)
             }
+        }
+    }
+}
+
+private const val SEEN_KEY = "friends_seen_requests"
+
+/**
+ * Forbidden Video: when the app opens (or the profile changes), a pop-up for each friend request
+ * this phone hasn't shown yet: Accept, Decline or Later. Later keeps it in Friends.
+ */
+@Composable
+fun FriendRequestPopup(profileKey: Any?, onOpenFriends: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var queue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(profileKey) {
+        queue = emptyList()
+        kotlinx.coroutines.delay(2500)
+        if (!ForbiddenFriends.isAvailable()) return@LaunchedEffect
+        val incoming = ForbiddenFriends.list().getOrNull()?.incoming.orEmpty()
+        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(SEEN_KEY).orEmpty().split('\n').toSet()
+        queue = incoming.filter { it !in seen }
+    }
+
+    val name = queue.firstOrNull() ?: return
+    fun next() {
+        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(SEEN_KEY).orEmpty().split('\n').filter(String::isNotBlank)
+        com.nuvio.app.core.fvaccount.FvStorage.putString(SEEN_KEY, (seen + name).distinct().takeLast(300).joinToString("\n"))
+        queue = queue.drop(1)
+    }
+    DialogSurface(
+        onDismissRequest = { next() },
+        title = "New friend request",
+        message = "$name wants to be your friend on Forbidden Video.",
+    ) {
+        DialogButtons {
+            DialogButton("Decline", {
+                busy = true
+                scope.launch { ForbiddenFriends.respond(name, false); busy = false; next() }
+            }, enabled = !busy)
+            DialogButton("Accept", {
+                busy = true
+                scope.launch { ForbiddenFriends.respond(name, true); busy = false; next() }
+            }, style = DialogButtonStyle.Primary, loading = busy)
+        }
+        DialogButtons {
+            DialogButton("Later", { next() })
+            DialogButton("Open Friends", { next(); onOpenFriends() })
         }
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +80,17 @@ internal fun MainTabsDestination(
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
-        val floatingNavigationItems = listOf(
+        val activeProfileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+        val profileIndex = activeProfileState.activeProfile?.profileIndex
+        val showFriendsTab = remember(profileIndex) { com.nuvio.app.core.fvaccount.ForbiddenFriends.isAvailable() }
+        // Forbidden Video: pop-up for new friend requests when the app opens.
+        if (initialHomeReady) {
+            com.nuvio.app.features.friends.FriendRequestPopup(
+                profileKey = profileIndex,
+                onOpenFriends = { onTabSelected(AppScreenTab.Friends) },
+            )
+        }
+        val floatingNavigationItems = listOfNotNull(
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Home,
                 onClick = { onTabSelected(AppScreenTab.Home) },
@@ -98,6 +109,13 @@ internal fun MainTabsDestination(
                 drawable = Res.drawable.sidebar_library,
                 label = stringResource(Res.string.compose_nav_library),
             ),
+            // Forbidden Video: Friends (grown-up profiles).
+            if (showFriendsTab) FloatingNavigationItem(
+                selected = selectedTab == AppScreenTab.Friends,
+                onClick = { onTabSelected(AppScreenTab.Friends) },
+                icon = Icons.Filled.People,
+                label = "Friends",
+            ) else null,
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Settings,
                 onClick = { onTabSelected(AppScreenTab.Settings) },
@@ -142,6 +160,14 @@ internal fun MainTabsDestination(
                             icon = Res.drawable.sidebar_library,
                             contentDescription = stringResource(Res.string.compose_nav_library),
                         )
+                        if (showFriendsTab) {
+                            NavItem(
+                                selected = selectedTab == AppScreenTab.Friends,
+                                onClick = { onTabSelected(AppScreenTab.Friends) },
+                                icon = Icons.Filled.People,
+                                contentDescription = "Friends",
+                            )
+                        }
                         NavItem(
                             selected = selectedTab == AppScreenTab.Settings,
                             onClick = { onTabSelected(AppScreenTab.Settings) },
