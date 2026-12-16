@@ -204,16 +204,16 @@ fun BoxScope.PosterBadgeOverlay(item: MetaPreview) {
         }
         if (tag != null) {
             // Ribbon across the top-right corner, like a "Blockbuster" sash.
-            val corner = w * 0.62f
-            val band = 15.dp
-            val inset = corner * 0.30f
+            val corner = w * 0.7f
+            val band = 18.dp
+            val inset = corner * 0.40f
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(corner)
                     .clipToBounds()
             ) {
-                val length = corner * 1.6f
+                val length = corner * 1.8f
                 Box(
                     modifier = Modifier
                         .offset(x = corner - inset - length / 2, y = inset - band / 2)
