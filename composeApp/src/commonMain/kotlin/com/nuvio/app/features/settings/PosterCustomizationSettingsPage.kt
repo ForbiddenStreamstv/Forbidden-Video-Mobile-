@@ -783,7 +783,7 @@ private fun PosterCardStyleControls(
         PosterToggleRow(
             title = "Poster badges",
             checked = com.nuvio.app.core.ui.PosterBadgeStore.enabled,
-            onCheckedChange = { com.nuvio.app.core.ui.PosterBadgeStore.setEnabled(it) },
+            onCheckedChange = { com.nuvio.app.core.ui.PosterBadgeStore.changeEnabled(it) },
         )
         PosterToggleRow(
             title = stringResource(Res.string.settings_poster_hide_labels),

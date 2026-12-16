@@ -67,7 +67,7 @@ object PosterBadgeStore {
     var enabled by mutableStateOf(FvStorage.getString(KEY_ENABLED) != "0")
         private set
 
-    fun setEnabled(on: Boolean) {
+    fun changeEnabled(on: Boolean) {
         enabled = on
         FvStorage.putString(KEY_ENABLED, if (on) "1" else "0")
     }
