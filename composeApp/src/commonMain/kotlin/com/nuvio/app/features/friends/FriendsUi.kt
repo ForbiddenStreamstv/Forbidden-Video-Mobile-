@@ -61,6 +61,7 @@ data class RecommendTarget(val id: String, val type: String, val name: String, v
 fun RecommendToFriendsDialog(target: RecommendTarget, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var friends by remember { mutableStateOf<List<String>?>(null) }
+    var nicknames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var sentTo by remember { mutableStateOf<List<String>?>(null) }
@@ -69,7 +70,7 @@ fun RecommendToFriendsDialog(target: RecommendTarget, onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         ForbiddenFriends.list()
-            .onSuccess { friends = it.friends }
+            .onSuccess { friends = it.friends; nicknames = it.nicknames }
             .onFailure { error = it.message; friends = emptyList() }
     }
 
@@ -77,7 +78,7 @@ fun RecommendToFriendsDialog(target: RecommendTarget, onDismiss: () -> Unit) {
         val list = friends
         when {
             sentTo != null -> {
-                Text("Sent to ${sentTo!!.joinToString(", ")}. It shows up on their Friends page.")
+                Text("Sent to ${sentTo!!.joinToString(", ") { nicknames[it] ?: it }}. It shows up on their Friends page.")
                 DialogButtons { DialogButton("Done", onDismiss, style = DialogButtonStyle.Primary) }
             }
             list == null -> Text("Loading your friends…")
@@ -93,7 +94,7 @@ fun RecommendToFriendsDialog(target: RecommendTarget, onDismiss: () -> Unit) {
                     Text("Send to", style = MaterialTheme.typography.labelLarge)
                     list.forEach { name ->
                         DialogOption(
-                            text = name,
+                            text = nicknames[name] ?: name,
                             selected = name in picked,
                             onClick = { if (name in picked) picked.remove(name) else picked.add(name) },
                             role = androidx.compose.ui.semantics.Role.Checkbox,
@@ -148,6 +149,7 @@ private sealed interface FriendAction {
     data class Incoming(val name: String) : FriendAction
     data class Outgoing(val name: String) : FriendAction
     data class Friend(val name: String) : FriendAction
+    data class Rename(val name: String) : FriendAction
 }
 
 /** Forbidden Video: Friends as a dialog (from Settings). */
@@ -244,9 +246,13 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
                 if (current.friends.isEmpty()) Text("No friends yet.", style = MaterialTheme.typography.bodyMedium)
                 current.friends.forEach { name ->
                     val fromFriend = recs.filter { it.from.equals(name, ignoreCase = true) }
+                    val shown = current.displayName(name)
                     DialogOption(
-                        text = name,
-                        description = if (onOpenTitle != null && fromFriend.isNotEmpty()) "${fromFriend.size} recommended" else null,
+                        text = shown,
+                        description = listOfNotNull(
+                            name.takeIf { shown != name }?.let { "@$it" },
+                            if (onOpenTitle != null && fromFriend.isNotEmpty()) "${fromFriend.size} recommended" else null,
+                        ).joinToString(" · ").ifBlank { null },
                         selected = false,
                         onClick = { action = FriendAction.Friend(name) },
                     )
@@ -315,10 +321,37 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
                 DialogButton("Cancel request", { run({ ForbiddenFriends.remove(a.name) }) }, style = DialogButtonStyle.Destructive, loading = busy)
             }
         }
-        is FriendAction.Friend -> DialogSurface(onDismissRequest = { action = null }, title = a.name, message = "Remove ${a.name} from your friends? Recommendations between you are deleted too.") {
+        is FriendAction.Friend -> DialogSurface(
+            onDismissRequest = { action = null },
+            title = current.displayName(a.name),
+            message = if (current.displayName(a.name) != a.name) "Username: ${a.name}" else null,
+        ) {
+            DialogButton("Change name", { action = FriendAction.Rename(a.name) }, style = DialogButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
             DialogButtons {
                 DialogButton("Back", { action = null })
-                DialogButton("Remove", { run({ ForbiddenFriends.remove(a.name) }, "Removed ${a.name}") }, style = DialogButtonStyle.Destructive, loading = busy)
+                DialogButton("Remove friend", { run({ ForbiddenFriends.remove(a.name) }, "Removed ${current.displayName(a.name)}") }, style = DialogButtonStyle.Destructive, loading = busy)
+            }
+        }
+        is FriendAction.Rename -> {
+            var nickname by remember(a.name) { mutableStateOf(current.nicknames[a.name].orEmpty()) }
+            DialogSurface(
+                onDismissRequest = { action = null },
+                title = "Change name",
+                message = "The name you see for ${a.name} in the app. Only you see it. Leave it empty to use their username.",
+            ) {
+                OutlinedTextField(
+                    value = nickname,
+                    onValueChange = { nickname = it.take(40) },
+                    placeholder = { Text(a.name) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { run({ ForbiddenFriends.setNickname(a.name, nickname) }) }),
+                )
+                DialogButtons {
+                    DialogButton("Cancel", { action = null })
+                    DialogButton("Save", { run({ ForbiddenFriends.setNickname(a.name, nickname) }) }, style = DialogButtonStyle.Primary, loading = busy)
+                }
             }
         }
     }

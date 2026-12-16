@@ -19,7 +19,11 @@ object ForbiddenFriends {
         val friends: List<String> = emptyList(),
         val incoming: List<String> = emptyList(),
         val outgoing: List<String> = emptyList(),
-    )
+        /** username -> the name you gave that friend (only you see it). */
+        val nicknames: Map<String, String> = emptyMap(),
+    ) {
+        fun displayName(username: String): String = nicknames[username] ?: username
+    }
 
     /** A title a friend sent. */
     data class Rec(
@@ -83,7 +87,13 @@ object ForbiddenFriends {
             (this[key] as? JsonArray).orEmpty().mapNotNull {
                 (it as? JsonObject)?.get("username")?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
             }
-        return Lists(names("friends"), names("incoming"), names("outgoing"))
+        val nick = (this["friends"] as? JsonArray).orEmpty().mapNotNull {
+            val o = it as? JsonObject ?: return@mapNotNull null
+            val u = o["username"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val n = (o["nickname"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            u to n
+        }.toMap()
+        return Lists(names("friends"), names("incoming"), names("outgoing"), nick)
     }
 
     private fun obj(vararg pairs: Pair<String, Any?>): JsonObject = JsonObject(
@@ -106,6 +116,10 @@ object ForbiddenFriends {
 
     suspend fun respond(username: String, accept: Boolean): Result<Lists> =
         call(HttpMethod.Post, "/api/friends/respond", obj("username" to username, "accept" to accept)).map { it.toLists() }
+
+    /** Set the name you see for a friend; blank goes back to their username. */
+    suspend fun setNickname(username: String, nickname: String): Result<Lists> =
+        call(HttpMethod.Post, "/api/friends/nickname", obj("username" to username, "nickname" to nickname.trim())).map { it.toLists() }
 
     suspend fun remove(username: String): Result<Lists> =
         call(HttpMethod.Post, "/api/friends/remove", obj("username" to username)).map { it.toLists() }
