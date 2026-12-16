@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -257,7 +258,14 @@ fun DetailActions(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    recommend: com.nuvio.app.features.friends.RecommendTarget? = null,
 ) {
+    // Forbidden Video: recommend this title to friends (grown-up profiles, signed in).
+    var showRecommend by remember { mutableStateOf(false) }
+    if (showRecommend && recommend != null) {
+        com.nuvio.app.features.friends.RecommendToFriendsDialog(target = recommend, onDismiss = { showRecommend = false })
+    }
+    val canRecommend = recommend != null && remember { com.nuvio.app.core.fvaccount.ForbiddenFriends.isAvailable() }
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
             label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),
@@ -289,6 +297,15 @@ fun DetailActions(
                     onLongClick = onSaveLongClick,
                 ),
             )
+            if (canRecommend) {
+                add(
+                    DetailSecondaryAction(
+                        label = "Recommend to friends",
+                        icon = Icons.Default.Share,
+                        onClick = { showRecommend = true },
+                    ),
+                )
+            }
         },
         isTablet = isTablet,
         onPlayClick = onPlayClick,

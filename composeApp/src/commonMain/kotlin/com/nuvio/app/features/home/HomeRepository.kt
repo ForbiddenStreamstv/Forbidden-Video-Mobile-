@@ -244,7 +244,7 @@ object HomeRepository {
             val kids = com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null
             val siteHeroSources = currentDefinitions.filter {
                 com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(it.manifestUrl) &&
-                    (if (kids) it.catalogId.startsWith("fvk-popular-") else !it.catalogId.startsWith("fvk-") && !it.catalogId.startsWith("fv-week-")) &&
+                    (if (kids) it.catalogId.startsWith("fvk-popular-") else !it.catalogId.startsWith("fvk-") && !it.catalogId.startsWith("fv-week-") && !it.catalogId.startsWith("fv-friends-")) &&
                     cachedSections[it.cacheKey]?.items?.isNotEmpty() == true
             }
             siteHeroSources.ifEmpty {
@@ -522,16 +522,17 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
     return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
         site && catalogId.startsWith("fvk-")
     } else {
-        (!site || catalogId.startsWith("fv-week-")) && !isDebridCloudRow()
+        (!site || catalogId.startsWith("fv-week-") || catalogId.startsWith("fv-friends-")) && !isDebridCloudRow()
     }
 }
 
 /** Forbidden Video: the website's "Top 20 this week" rows open Home, movies then shows. */
 private fun HomeCatalogDefinition.weekRowRank(): Int = when {
-    !com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl) -> 2
+    !com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl) -> 3
     catalogId.startsWith("fv-week-movie") -> 0
     catalogId.startsWith("fv-week-series") -> 1
-    else -> 2
+    catalogId.startsWith("fv-friends-") -> 2
+    else -> 3
 }
 
 // Forbidden Video: debrid-account rows (Premiumize, TorBox — e.g. Torrentio's "your downloads" catalogs)

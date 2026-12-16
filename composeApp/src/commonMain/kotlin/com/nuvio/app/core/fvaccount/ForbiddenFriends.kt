@@ -1,0 +1,100 @@
+package com.nuvio.app.core.fvaccount
+
+import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Forbidden Video: friends between accounts and recommending titles to them (website
+ * `/api/friends*`, `/api/recommend`). Recommendations show up as the "Recommended by Friends"
+ * row on Home (the website's `fv-friends-movie` catalog). Grown-up profiles only.
+ */
+object ForbiddenFriends {
+    data class Lists(
+        val friends: List<String> = emptyList(),
+        val incoming: List<String> = emptyList(),
+        val outgoing: List<String> = emptyList(),
+    )
+
+    val QUICK_NOTES = listOf(
+        "You'll love this",
+        "Must watch!",
+        "So funny",
+        "Edge of your seat",
+        "Great for movie night",
+        "Binge-worthy",
+    )
+
+    fun isAvailable(): Boolean = !ForbiddenAccount.token.isNullOrBlank() && ForbiddenKids.activeAge() == null
+
+    private suspend fun call(method: HttpMethod, path: String, body: JsonObject?): Result<JsonObject> = runCatching {
+        val res = ForbiddenAccount.call(method, path, body?.toString())
+        if (res.status !in 200..299) {
+            val msg = (res.body["error"] as? JsonPrimitive)?.contentOrNull
+            error(msg ?: if (res.status == 401) "Please sign in again." else "Couldn't reach Forbidden Video. Try again.")
+        }
+        res.body
+    }.recoverCatching { e ->
+        if (e is IllegalStateException) throw e
+        error("Couldn't reach Forbidden Video. Check your connection.")
+    }
+
+    private fun JsonObject.toLists(): Lists {
+        fun names(key: String): List<String> =
+            (this[key] as? JsonArray).orEmpty().mapNotNull {
+                (it as? JsonObject)?.get("username")?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+            }
+        return Lists(names("friends"), names("incoming"), names("outgoing"))
+    }
+
+    private fun obj(vararg pairs: Pair<String, Any?>): JsonObject = JsonObject(
+        pairs.mapNotNull { (k, v) ->
+            when (v) {
+                null -> null
+                is String -> k to JsonPrimitive(v)
+                is Boolean -> k to JsonPrimitive(v)
+                is List<*> -> k to JsonArray(v.map { JsonPrimitive(it.toString()) })
+                else -> k to JsonPrimitive(v.toString())
+            }
+        }.toMap()
+    )
+
+    suspend fun list(): Result<Lists> = call(HttpMethod.Get, "/api/friends", null).map { it.toLists() }
+
+    suspend fun request(username: String): Result<Pair<String, Lists>> =
+        call(HttpMethod.Post, "/api/friends/request", obj("username" to username.trim()))
+            .map { ((it["status"] as? JsonPrimitive)?.contentOrNull.orEmpty()) to it.toLists() }
+
+    suspend fun respond(username: String, accept: Boolean): Result<Lists> =
+        call(HttpMethod.Post, "/api/friends/respond", obj("username" to username, "accept" to accept)).map { it.toLists() }
+
+    suspend fun remove(username: String): Result<Lists> =
+        call(HttpMethod.Post, "/api/friends/remove", obj("username" to username)).map { it.toLists() }
+
+    suspend fun recommend(
+        to: List<String>,
+        id: String,
+        type: String,
+        name: String,
+        poster: String?,
+        note: String?,
+    ): Result<List<String>> = call(
+        HttpMethod.Post,
+        "/api/recommend",
+        obj(
+            "to" to to,
+            "id" to id,
+            "type" to if (type == "series" || type == "tv") "series" else "movie",
+            "name" to name,
+            "poster" to poster?.takeIf { it.startsWith("https://") },
+            "note" to note?.takeIf { it.isNotBlank() },
+        ),
+    ).map { body ->
+        (body["sent"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
+    }
+}

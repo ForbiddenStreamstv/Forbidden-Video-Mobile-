@@ -1207,6 +1207,7 @@ fun MetaDetailsScreen(
                                                             onWatchedClick = toggleWatched,
                                                             onSaveClick = toggleSaved,
                                                             onSaveLongClick = openLibraryListPicker,
+                                                            recommend = meta.recommendTarget(),
                                                         )
                                                     }
                                                 } else {
@@ -1968,6 +1969,9 @@ private fun extractTmdbId(value: String?): Int? {
         ?.toIntOrNull()
 }
 
+private fun MetaDetails.recommendTarget(): com.nuvio.app.features.friends.RecommendTarget =
+    com.nuvio.app.features.friends.RecommendTarget(id = id, type = type, name = name, poster = poster)
+
 private fun MetaDetails.toMetaPreview(): MetaPreview =
     MetaPreview(
         id = id,
@@ -2383,6 +2387,7 @@ private fun ConfiguredMetaSections(
                     onWatchedClick = onWatchedClick,
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
+                    recommend = meta.recommendTarget(),
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {

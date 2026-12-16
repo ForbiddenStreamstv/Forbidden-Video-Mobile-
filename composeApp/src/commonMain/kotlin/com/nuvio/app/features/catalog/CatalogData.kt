@@ -85,7 +85,14 @@ suspend fun fetchCatalogPage(
         search = search,
         skip = skip,
     )
-    val payload = deduplicatedHttpGetText(
+    // Forbidden Video: the "Recommended by Friends" row is per account, so it goes with the token.
+    val payload = if (catalogId.startsWith("fv-friends-") &&
+        com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)
+    ) {
+        if ((skip ?: 0) > 0) "{\"metas\":[]}" else com.nuvio.app.core.fvaccount.ForbiddenAccount
+            .call(io.ktor.http.HttpMethod.Get, "/catalogs/catalog/$type/$catalogId.json", null)
+            .body.toString()
+    } else deduplicatedHttpGetText(
         url = url,
         forceRefresh = forceRefresh,
     )

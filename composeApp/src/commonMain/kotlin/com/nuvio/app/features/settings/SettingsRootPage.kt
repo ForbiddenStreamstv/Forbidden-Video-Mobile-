@@ -3,6 +3,9 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.runtime.Composable
 import nuvio.composeapp.generated.resources.*
@@ -54,6 +57,21 @@ internal fun LazyListScope.settingsRootContent(
                                 isTablet = isTablet,
                                 onClick = onSwitchProfileClick,
                             )
+                        }
+                        // Forbidden Video: friends and recommendations (grown-up profiles, signed in).
+                        if (com.nuvio.app.core.fvaccount.ForbiddenFriends.isAvailable()) {
+                            var showFriends by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = "Friends",
+                                description = "Add friends and see requests",
+                                icon = Icons.Default.PersonAdd,
+                                isTablet = isTablet,
+                                onClick = { showFriends = true },
+                            )
+                            if (showFriends) {
+                                com.nuvio.app.features.friends.FriendsDialog(onDismiss = { showFriends = false })
+                            }
                         }
                         if (onWatchPartyClick != null) {
                             SettingsGroupDivider(isTablet = isTablet)
