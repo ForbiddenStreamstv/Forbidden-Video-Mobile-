@@ -529,9 +529,9 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
 /** Forbidden Video: the website's "Top 20 this week" rows open Home, movies then shows. */
 private fun HomeCatalogDefinition.weekRowRank(): Int = when {
     !com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl) -> 3
-    catalogId.startsWith("fv-week-movie") -> 0
-    catalogId.startsWith("fv-week-series") -> 1
-    catalogId.startsWith("fv-friends-") -> 2
+    catalogId.startsWith("fv-friends-") -> 0
+    catalogId.startsWith("fv-week-movie") -> 1
+    catalogId.startsWith("fv-week-series") -> 2
     else -> 3
 }
 
