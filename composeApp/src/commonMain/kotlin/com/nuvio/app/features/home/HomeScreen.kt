@@ -1307,7 +1307,11 @@ private fun LazyListScope.homeContinueWatchingSections(
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 
 /** Forbidden Video: kids rows (fvk-*) show many more posters right on Home. */
-private fun HomeCatalogSection.previewLimit(): Int = if (":fvk-" in key) 60 else HOME_CATALOG_PREVIEW_LIMIT
+private fun HomeCatalogSection.previewLimit(): Int = when {
+    ":fvk-" in key -> 60
+    ":fv-week-" in key -> 20
+    else -> HOME_CATALOG_PREVIEW_LIMIT
+}
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"
 private const val HOME_UPCOMING_SECTION_KEY = "home_upcoming"
 internal const val HomeContinueWatchingMaxRecentProgressItems = 300
