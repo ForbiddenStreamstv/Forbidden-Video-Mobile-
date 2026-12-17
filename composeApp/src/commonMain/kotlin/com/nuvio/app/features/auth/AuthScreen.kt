@@ -745,6 +745,17 @@ private fun AuthForm(
                     lineHeight = (18f * scale).sp,
                 ),
             )
+            // Forbidden Video: expired account -> the QR code to renew (Telegram @forbiddenstreams).
+            if (errorText.contains("Scan the QR code", ignoreCase = true)) {
+                Spacer(modifier = Modifier.height(12.dp))
+                androidx.compose.foundation.Image(
+                    painter = org.jetbrains.compose.resources.painterResource(nuvio.composeapp.generated.resources.Res.drawable.renew_qr),
+                    contentDescription = "QR code to renew: @forbiddenstreams on Telegram",
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .fillMaxWidth(0.62f),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(metrics.primaryTop))
