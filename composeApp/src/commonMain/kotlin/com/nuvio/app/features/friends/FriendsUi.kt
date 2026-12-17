@@ -440,10 +440,17 @@ private fun RecRow(
 ) {
     var removeTarget by remember { mutableStateOf<ForbiddenFriends.Rec?>(null) }
     removeTarget?.let { rec ->
-        DialogSurface(onDismissRequest = { removeTarget = null }, title = rec.name, message = "Recommended by ${rec.from}") {
+        DialogSurface(
+            onDismissRequest = { removeTarget = null },
+            title = rec.name,
+            message = rec.note?.let { "${rec.from}: “$it”" } ?: "Recommended by ${rec.from}",
+        ) {
             DialogButtons {
-                DialogButton("Cancel", { removeTarget = null })
-                DialogButton("Remove from list", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
+                DialogButton("Delete", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
+                DialogButton("Play", {
+                    removeTarget = null
+                    onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster))
+                }, style = DialogButtonStyle.Primary)
             }
         }
     }
@@ -455,10 +462,8 @@ private fun RecRow(
                 modifier = Modifier
                     .width(104.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .combinedClickable(
-                        onClick = { onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster)) },
-                        onLongClick = { removeTarget = rec },
-                    ),
+                    // Forbidden Video: tap -> pop-up with Play / Delete (no hold menu).
+                    .clickable { removeTarget = rec },
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
