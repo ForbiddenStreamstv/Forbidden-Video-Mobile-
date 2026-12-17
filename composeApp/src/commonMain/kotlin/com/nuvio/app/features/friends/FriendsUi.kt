@@ -446,7 +446,7 @@ private fun RecRow(
             message = rec.note?.let { "${rec.from}: “$it”" } ?: "Recommended by ${rec.from}",
         ) {
             DialogButtons {
-                DialogButton("Delete", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
+                DialogButton("Remove from list", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
                 DialogButton("Play", {
                     removeTarget = null
                     onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster))
