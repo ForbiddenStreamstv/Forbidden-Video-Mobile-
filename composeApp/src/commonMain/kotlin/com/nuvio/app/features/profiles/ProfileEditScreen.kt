@@ -232,8 +232,8 @@ fun ProfileEditScreen(
                     )
 
                     AvatarPicker(
-                        // Forbidden Video: only the current set in the picker (older ones still display).
-                        avatars = avatars.filter { it.id.startsWith("fv-3d-") },
+                        // Forbidden Video: the 3D characters, then the 2D cartoon people (the original set still displays).
+                        avatars = avatars.filter { it.id.startsWith("fv-3d-") || it.id.startsWith("fv-p-") },
                         selectedAvatarId = selectedAvatarId.takeIf { customAvatarUrl == null },
                         onAvatarSelected = { avatar ->
                             avatarUrl = ""
