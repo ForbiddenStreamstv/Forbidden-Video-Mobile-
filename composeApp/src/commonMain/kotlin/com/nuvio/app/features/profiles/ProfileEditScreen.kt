@@ -232,7 +232,8 @@ fun ProfileEditScreen(
                     )
 
                     AvatarPicker(
-                        avatars = avatars,
+                        // Forbidden Video: only the current set in the picker (older ones still display).
+                        avatars = avatars.filter { it.id.startsWith("fv-p-") },
                         selectedAvatarId = selectedAvatarId.takeIf { customAvatarUrl == null },
                         onAvatarSelected = { avatar ->
                             avatarUrl = ""
