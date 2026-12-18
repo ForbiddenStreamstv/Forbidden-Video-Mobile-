@@ -126,8 +126,10 @@ object ForbiddenSync {
         //    Movies / TV Shows browse lists (HomeRepository, SearchRepository).
         ForbiddenAccount.addonUrls()?.let { urls ->
             fun norm(u: String) = u.trim().lowercase().substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
-            val builtIn = norm(ForbiddenAccount.builtInCatalogsUrl)
-            val all = listOf(ForbiddenAccount.builtInCatalogsUrl) + urls.filterNot { norm(it) == builtIn }
+            val builtIns = (listOf(ForbiddenAccount.builtInCatalogsUrl) + ForbiddenAccount.extraBuiltInAddons).map(::norm).toSet()
+            val all = listOf(ForbiddenAccount.builtInCatalogsUrl) +
+                urls.filterNot { norm(it) in builtIns } +
+                ForbiddenAccount.extraBuiltInAddons
             val ids = ProfileRepository.state.value.profiles.map { it.profileIndex }
             AddonRepository.applyAccountAddons(all, ids)
         }

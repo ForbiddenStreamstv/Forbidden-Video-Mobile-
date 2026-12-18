@@ -74,6 +74,12 @@ object ForbiddenAccount {
     /** The built-in "Streaming Services" catalogs, always added first. */
     val builtInCatalogsUrl: String get() = "$SITE/catalogs/manifest.json"
 
+    /** Also on every account automatically (owner's choice): BetterPosters catalogs and OpenSubtitles v3. */
+    val extraBuiltInAddons: List<String> = listOf(
+        "https://btttr.cc/TY87bsMwEETvMjUDGC6cgBdIb6QLXKylNa2AH4VcKrYF3T0gJTrpHt8MBtwZHQnZYBL0JywJJ3lxUA0TFCT0dK9ypT9HUOiCG7yp8YYl37AUJLLvW-X5KKUxjNlSrEHjdXzEScGxEPS8KLj-bIck0HDd7XKepvH2RtMhP6bdgeLXPr9e60QSjtBzHdDwwXPRMZjIKUFLzLx94YPKxReyiRW-M9lB7qtbS-kaft7ZR_4vjiSDN82Q4SbqzrL8Ag/manifest.json",
+        "https://opensubtitles-v3.strem.io/manifest.json",
+    )
+
     internal suspend fun call(method: HttpMethod, path: String, body: String?, auth: Boolean = true): Response {
         val response = http.request(SITE + path) {
             this.method = method
