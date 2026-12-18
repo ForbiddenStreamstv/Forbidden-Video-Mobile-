@@ -94,7 +94,8 @@ suspend fun fetchCatalogPage(
             .body.toString()
     } else deduplicatedHttpGetText(
         url = url,
-        forceRefresh = forceRefresh,
+        // Our website's catalogs: always fresh from the website, never an old copy on the phone.
+        forceRefresh = forceRefresh || com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl),
     )
     val parsed = HomeCatalogParser.parseCatalogResponse(
         payload = payload,

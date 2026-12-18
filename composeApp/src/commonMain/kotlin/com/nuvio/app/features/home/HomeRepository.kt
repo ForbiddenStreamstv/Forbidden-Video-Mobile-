@@ -211,7 +211,9 @@ object HomeRepository {
             .sortedWith(compareBy({ it.weekRowRank() }, { preferences[it.key]?.order ?: Int.MAX_VALUE }))
             .mapNotNull { definition ->
                 val preference = preferences[definition.key]
-                if (preference?.enabled == false) return@mapNotNull null
+                // Forbidden Video: the Top 20 and streaming-service rows show on every account,
+                // whatever was saved for them.
+                if (preference?.enabled == false && definition.weekRowRank() >= 1000) return@mapNotNull null
                 // Forbidden Video: kids profiles show only the website's kids rows (fvk-*); grown-up
                 // profiles never do, and the streaming catalogs only feed the previews on top.
                 if (!definition.isRowForActiveProfile()) return@mapNotNull null
@@ -530,12 +532,16 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
 }
 
 /** Forbidden Video: the website's "Top 20 this week" rows open Home, movies then shows. */
-private fun HomeCatalogDefinition.weekRowRank(): Int = when {
-    !com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl) -> 3
-    catalogId.startsWith("fv-friends-") -> 0
-    catalogId.startsWith("fv-week-movie") -> 1
-    catalogId.startsWith("fv-week-series") -> 2
-    else -> 3
+/** Fixed Home order on every account: Top 20 movies, Top 20 shows, then each service (movies, shows). */
+private fun HomeCatalogDefinition.weekRowRank(): Int {
+    if (!com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)) return 1000
+    if (catalogId.startsWith("fv-friends-")) return 0
+    if (catalogId.startsWith("fv-week-movie")) return 1
+    if (catalogId.startsWith("fv-week-series")) return 2
+    val services = listOf("netflix", "netflixkids", "max", "disney", "prime", "hulu", "paramount", "appletv", "peacock")
+    val i = services.indexOfFirst { catalogId == "fv-$it-movie" || catalogId == "fv-$it-series" }
+    if (i < 0) return 1000
+    return 10 + i * 2 + if (catalogId.endsWith("-series")) 1 else 0
 }
 
 // Forbidden Video: debrid-account rows (Premiumize, TorBox — e.g. Torrentio's "your downloads" catalogs)
