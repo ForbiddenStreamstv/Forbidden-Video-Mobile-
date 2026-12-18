@@ -523,7 +523,8 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
         site && catalogId.startsWith("fvk-")
     } else {
         // (Friends' recommendations live on the Friends tab, not Home.)
-        (!site || catalogId.startsWith("fv-week-")) && !isDebridCloudRow()
+        // Grown-ups: the Top 20 rows and the premium streaming services (Netflix, HBO Max, …) are Home rows.
+        (!site || catalogId.startsWith("fv-week-") || FORBIDDEN_SERVICE_ROW.matches(catalogId)) && !isDebridCloudRow()
     }
 }
 
@@ -572,3 +573,7 @@ private fun prioritizeDefinitions(
     }
     return priority + remainder
 }
+
+/** Forbidden Video: the website's premium streaming-service catalogs, shown as Home rows for grown-ups. */
+private val FORBIDDEN_SERVICE_ROW =
+    Regex("^fv-(netflix|netflixkids|disney|prime|max|hulu|paramount|appletv|peacock)-(movie|series)$")

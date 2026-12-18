@@ -454,11 +454,14 @@ object SearchRepository {
     private fun buildDiscoverSources(addons: List<ManagedAddon>): List<DiscoverCatalogOption> =
         addons.mapNotNull { addon ->
             val manifest = addon.manifest ?: return@mapNotNull null
-            // Forbidden Video: the website's streaming catalogs only feed the Home previews.
-            if (com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(addon.manifestUrl)) return@mapNotNull null
-            addon to manifest
-        }.flatMap { (addon, manifest) ->
+            // Forbidden Video: from the website's catalogs, grown-up profiles get the premium streaming
+            // services (Netflix, Netflix Kids, HBO Max, …); kids profiles keep their own lists.
+            val site = com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(addon.manifestUrl)
+            if (site && com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) return@mapNotNull null
+            Triple(addon, manifest, site)
+        }.flatMap { (addon, manifest, site) ->
             manifest.catalogs
+                .filter { catalog -> !site || FORBIDDEN_DISCOVER_SERVICE.matches(catalog.id) }
                 .filter { catalog -> catalog.supportsDiscover() }
                 .map { catalog ->
                     val genreExtra = catalog.genreExtra()
@@ -705,3 +708,7 @@ private fun String.typeSortKey(): String =
         "anime" -> "2_anime"
         else -> "9_$this"
     }
+
+/** Forbidden Video: the website's premium streaming-service catalogs shown in Movies / TV Shows. */
+private val FORBIDDEN_DISCOVER_SERVICE =
+    Regex("^fv-(netflix|netflixkids|disney|prime|max|hulu|paramount|appletv|peacock)-(movie|series)$")
