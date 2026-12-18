@@ -1310,6 +1310,7 @@ private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 private fun HomeCatalogSection.previewLimit(): Int = when {
     ":fvk-" in key -> 60
     ":fv-week-" in key -> 20
+    Regex(":fv-(netflix|netflixkids|disney|prime|max|hulu|paramount|appletv|peacock)-(movie|series)").containsMatchIn(key) -> 300
     else -> HOME_CATALOG_PREVIEW_LIMIT
 }
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"

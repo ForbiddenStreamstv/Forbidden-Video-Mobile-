@@ -284,6 +284,7 @@ object HomeRepository {
             catalogId = catalogId,
             maxItems = when {
                 catalogId.startsWith("fvk-") -> KIDS_ROW_FETCH_LIMIT
+                FORBIDDEN_SERVICE_ROW.matches(catalogId) -> 300
                 catalogId.startsWith("fv-week-") -> 20
                 else -> HOME_CATALOG_PREVIEW_FETCH_LIMIT
             },
