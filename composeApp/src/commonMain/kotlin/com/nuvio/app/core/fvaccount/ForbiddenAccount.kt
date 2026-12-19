@@ -74,9 +74,12 @@ object ForbiddenAccount {
     /** The built-in "Streaming Services" catalogs, always added first. */
     val builtInCatalogsUrl: String get() = "$SITE/catalogs/manifest.json"
 
-    /** Also on every account automatically (owner's choice): BetterPosters catalogs and OpenSubtitles v3. */
+    /** Also on every account automatically (owner's choice): Forbidden Posters and OpenSubtitles v3. */
+    /** Addons taken off every account (owner's choice): BetterPosters, replaced by Forbidden Posters. */
+    fun isRetiredAddon(url: String): Boolean = url.contains("btttr.cc", ignoreCase = true)
+
     val extraBuiltInAddons: List<String> = listOf(
-        "https://btttr.cc/TY87bsMwEETvMjUDGC6cgBdIb6QLXKylNa2AH4VcKrYF3T0gJTrpHt8MBtwZHQnZYBL0JywJJ3lxUA0TFCT0dK9ypT9HUOiCG7yp8YYl37AUJLLvW-X5KKUxjNlSrEHjdXzEScGxEPS8KLj-bIck0HDd7XKepvH2RtMhP6bdgeLXPr9e60QSjtBzHdDwwXPRMZjIKUFLzLx94YPKxReyiRW-M9lB7qtbS-kaft7ZR_4vjiSDN82Q4SbqzrL8Ag/manifest.json",
+        "https://forbiddentv.com/posters/manifest.json",
         "https://opensubtitles-v3.strem.io/manifest.json",
     )
 

@@ -129,7 +129,7 @@ object ForbiddenSync {
             fun norm(u: String) = u.trim().lowercase().substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
             val builtIns = (listOf(ForbiddenAccount.builtInCatalogsUrl) + ForbiddenAccount.extraBuiltInAddons).map(::norm).toSet()
             val all = listOf(ForbiddenAccount.builtInCatalogsUrl) +
-                urls.filterNot { norm(it) in builtIns } +
+                urls.filterNot { norm(it) in builtIns || ForbiddenAccount.isRetiredAddon(it) } +
                 ForbiddenAccount.extraBuiltInAddons
             val ids = ProfileRepository.state.value.profiles.map { it.profileIndex }
             AddonRepository.applyAccountAddons(all, ids)
