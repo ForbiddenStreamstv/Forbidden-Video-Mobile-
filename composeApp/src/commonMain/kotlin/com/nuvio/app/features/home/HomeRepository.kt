@@ -287,6 +287,7 @@ object HomeRepository {
             maxItems = when {
                 catalogId.startsWith("fvk-") -> KIDS_ROW_FETCH_LIMIT
                 FORBIDDEN_SERVICE_ROW.matches(catalogId) -> 300
+                Regex("^fv-c[a-z]{7}-(movie|series)$").matches(catalogId) -> 100
                 catalogId.startsWith("fv-week-") -> 20
                 else -> HOME_CATALOG_PREVIEW_FETCH_LIMIT
             },
@@ -527,7 +528,10 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
     } else {
         // (Friends' recommendations live on the Friends tab, not Home.)
         // Grown-ups: the Top 20 rows and the premium streaming services (Netflix, HBO Max, …) are Home rows.
-        (!site || catalogId.startsWith("fv-week-") || FORBIDDEN_SERVICE_ROW.matches(catalogId)) && !isDebridCloudRow()
+        // The owner picks the website rows and their order at forbiddentv.com/owner/catalogs (ForbiddenRowLayout).
+        val siteRowOn = com.nuvio.app.core.fvaccount.ForbiddenRowLayout.order?.contains(catalogId)
+            ?: (catalogId.startsWith("fv-week-") || FORBIDDEN_SERVICE_ROW.matches(catalogId))
+        (!site || siteRowOn) && !isDebridCloudRow()
     }
 }
 
@@ -536,6 +540,8 @@ private fun HomeCatalogDefinition.isRowForActiveProfile(): Boolean {
 private fun HomeCatalogDefinition.weekRowRank(): Int {
     if (!com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(manifestUrl)) return 1000
     if (catalogId.startsWith("fv-friends-")) return 0
+    com.nuvio.app.core.fvaccount.ForbiddenRowLayout.rankOf(catalogId)?.let { return 10 + it }
+    if (com.nuvio.app.core.fvaccount.ForbiddenRowLayout.order != null) return 1000
     if (catalogId.startsWith("fv-week-movie")) return 1
     if (catalogId.startsWith("fv-week-series")) return 2
     val services = listOf("netflix", "netflixkids", "max", "disney", "prime", "hulu", "paramount", "appletv", "peacock")

@@ -74,6 +74,7 @@ object ForbiddenSync {
             requestSync()
             return
         }
+        scope.launch { ForbiddenRowLayout.refresh() }
         loop = scope.launch {
             while (isActive) {
                 runCatching { syncNow() }.onFailure { log.w(it) { "Sync failed" } }
