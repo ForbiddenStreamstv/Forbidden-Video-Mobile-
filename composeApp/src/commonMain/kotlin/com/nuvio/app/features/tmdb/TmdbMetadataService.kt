@@ -87,7 +87,8 @@ object TmdbMetadataService {
         preferCrewCredits: Boolean? = null,
     ): PersonDetail? = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        if (!settings.enabled) return@withContext null
+        // Forbidden Video: actor pages always load (through forbiddentv.com), whether or not the
+        // TMDB enrichment setting is on; cast photos come from the Forbidden Posters addon.
         val language = normalizeTmdbLanguage(settings.language)
         val cacheKey = "$personId:${preferCrewCredits?.toString() ?: "auto"}:$language"
         personCache[cacheKey]?.let { return@withContext it }
