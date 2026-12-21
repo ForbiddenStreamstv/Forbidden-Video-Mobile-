@@ -1327,8 +1327,8 @@ private fun LazyListScope.homeContinueWatchingSections(
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 
 /**
- * Forbidden Video: the Popular Networks row. Tapping a network drops down a menu to pick its
- * Movies or TV Shows; the pick opens as "fvnet:<network>:<movie|series>" (see openPreview).
+ * Forbidden Video: the Popular Networks row. Tapping a network opens its page on Movies; the page
+ * has a Movies / TV Shows drop-down under the title (see CatalogDestination / NetworkTypeDropdown).
  */
 @Composable
 private fun HomeNetworksRow(
@@ -1336,46 +1336,16 @@ private fun HomeNetworksRow(
     sectionPadding: androidx.compose.ui.unit.Dp,
     onPosterClick: ((MetaPreview) -> Unit)?,
 ) {
-    var picked by remember { mutableStateOf<MetaPreview?>(null) }
-    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(bottom = 12.dp)) {
-        HomeCatalogRowSection(
-            section = section,
-            entries = section.items.take(section.previewLimit()),
-            sectionPadding = sectionPadding,
-            onViewAllClick = null,
-            onPosterClick = { picked = it },
-        )
-        com.nuvio.app.core.ui.Menu(
-            expanded = picked != null,
-            onDismissRequest = { picked = null },
-            offset = androidx.compose.ui.unit.DpOffset(sectionPadding, 0.dp),
-        ) {
-            val network = picked
-            if (network != null) {
-                androidx.compose.material3.Text(
-                    text = network.name,
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-                listOf("movie" to "Movies", "series" to "TV Shows").forEach { (type, label) ->
-                    com.nuvio.app.core.ui.MenuItem(
-                        text = label,
-                        onClick = {
-                            picked = null
-                            onPosterClick?.invoke(
-                                network.copy(
-                                    id = "${network.id}:$type",
-                                    type = type,
-                                    name = "${network.name} $label",
-                                )
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
+    HomeCatalogRowSection(
+        section = section,
+        entries = section.items.take(section.previewLimit()),
+        modifier = Modifier.padding(bottom = 12.dp),
+        sectionPadding = sectionPadding,
+        onViewAllClick = null,
+        onPosterClick = { network ->
+            onPosterClick?.invoke(network.copy(id = "${network.id}:movie", type = "movie", name = "${network.name} Movies"))
+        },
+    )
 }
 
 private fun siteRowRank(key: String): Int? {

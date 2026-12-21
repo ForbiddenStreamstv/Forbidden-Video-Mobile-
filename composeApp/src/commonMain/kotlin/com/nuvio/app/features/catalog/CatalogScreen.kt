@@ -5,6 +5,8 @@ import com.nuvio.app.core.ui.PosterProgressBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,6 +83,7 @@ fun CatalogScreen(
     subtitle: String,
     target: CatalogTarget,
     onBack: () -> Unit,
+    headerExtra: (@Composable () -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -236,6 +239,7 @@ fun CatalogScreen(
             CatalogHeader(
                 title = title,
                 subtitle = subtitle,
+                headerExtra = headerExtra,
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
             )
@@ -248,6 +252,7 @@ private fun CatalogHeader(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
+    headerExtra: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (LocalUseNativeNavigation.current) {
@@ -293,6 +298,55 @@ private fun CatalogHeader(
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (headerExtra != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            headerExtra()
+        }
+    }
+}
+
+/** Forbidden Video: the Movies / TV Shows drop-down on a Popular Networks page. */
+@Composable
+internal fun NetworkTypeDropdown(
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val options = listOf("movie" to "Movies", "series" to "TV Shows")
+    Box {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable { open = true }
+                .padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                text = options.firstOrNull { it.first == selected }?.second ?: "Movies",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        com.nuvio.app.core.ui.Menu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (type, label) ->
+                com.nuvio.app.core.ui.MenuItem(
+                    text = label,
+                    selected = type == selected,
+                    onClick = {
+                        open = false
+                        if (type != selected) onSelect(type)
+                    },
+                )
+            }
         }
     }
 }

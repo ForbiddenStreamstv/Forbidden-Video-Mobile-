@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogScreen
 import com.nuvio.app.features.catalog.CatalogTarget
@@ -18,6 +20,8 @@ internal data class CatalogLaunch(
     val title: String,
     val subtitle: String,
     val target: CatalogTarget,
+    /** Forbidden Video: set for a Popular Networks page (e.g. "netflix"): a Movies / TV Shows drop-down shows under the title. */
+    val networkKey: String? = null,
 )
 
 internal object CatalogLaunchStore {
@@ -49,7 +53,9 @@ internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
             catalogId = if (typed) "fv-${parts[0]}-${parts[1]}" else "fvnet-${parts[0]}",
             supportsPagination = true,
         )
-        val launchId = CatalogLaunchStore.put(CatalogLaunch(title = meta.name, subtitle = "", target = target))
+        val launchId = CatalogLaunchStore.put(
+            CatalogLaunch(title = meta.name, subtitle = "", target = target, networkKey = parts[0].takeIf { typed }),
+        )
         navigate(CatalogRoute(launchId = launchId, title = meta.name, subtitle = null))
         return
     }
@@ -76,11 +82,30 @@ internal fun CatalogDestination(
         return
     }
 
-    val target = launch.target
-    CatalogScreen(
-        title = launch.title,
+    // Forbidden Video: a network page switches between its Movies and TV Shows lists.
+    val networkKey = launch.networkKey
+    var networkType by androidx.compose.runtime.saveable.rememberSaveable(route.launchId) {
+        androidx.compose.runtime.mutableStateOf((launch.target as? CatalogTarget.Addon)?.contentType ?: "movie")
+    }
+    val target = if (networkKey != null) {
+        CatalogTarget.Addon(
+            manifestUrl = com.nuvio.app.core.fvaccount.ForbiddenAccount.builtInCatalogsUrl,
+            contentType = networkType,
+            catalogId = "fv-$networkKey-$networkType",
+            supportsPagination = true,
+        )
+    } else {
+        launch.target
+    }
+    androidx.compose.runtime.key(target) { CatalogScreen(
+        title = if (networkKey != null) launch.title.removeSuffix(" Movies").removeSuffix(" TV Shows") else launch.title,
         subtitle = launch.subtitle,
         target = target,
+        headerExtra = if (networkKey != null) {
+            { com.nuvio.app.features.catalog.NetworkTypeDropdown(selected = networkType, onSelect = { networkType = it }) }
+        } else {
+            null
+        },
         onBack = onBack,
         onPosterClick = navController::openPreview,
         onPosterLongClick = { meta: MetaPreview ->
@@ -97,5 +122,5 @@ internal fun CatalogDestination(
             )
         },
         modifier = Modifier.fillMaxSize(),
-    )
+    ) }
 }
