@@ -380,6 +380,7 @@ private fun catalogLogoOverlaySize(
 private fun NuvioPosterShape.cardWidth(basePosterWidthDp: Int): Dp =
     when (this) {
         NuvioPosterShape.Poster -> basePosterWidthDp.dp
-        NuvioPosterShape.Square -> basePosterWidthDp.dp
+        // Forbidden Video: square tiles (Popular Networks logos) are smaller than posters.
+        NuvioPosterShape.Square -> (basePosterWidthDp * 0.7f).dp
         NuvioPosterShape.Landscape -> landscapePosterWidth(basePosterWidthDp)
     }
