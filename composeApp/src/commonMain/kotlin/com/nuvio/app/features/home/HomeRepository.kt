@@ -246,7 +246,7 @@ object HomeRepository {
             val kids = com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null
             val siteHeroSources = currentDefinitions.filter {
                 com.nuvio.app.core.fvaccount.ForbiddenKids.isSiteCatalog(it.manifestUrl) &&
-                    (if (kids) it.catalogId.startsWith("fvk-popular-") else !it.catalogId.startsWith("fvk-") && !it.catalogId.startsWith("fv-week-") && !it.catalogId.startsWith("fv-friends-")) &&
+                    (if (kids) it.catalogId.startsWith("fvk-popular-") else !it.catalogId.startsWith("fvk-") && !it.catalogId.startsWith("fv-week-") && !it.catalogId.startsWith("fv-friends-") && !it.catalogId.startsWith("fv-networks-") && !it.catalogId.startsWith("fvnet-")) &&
                     cachedSections[it.cacheKey]?.items?.isNotEmpty() == true
             }
             siteHeroSources.ifEmpty {

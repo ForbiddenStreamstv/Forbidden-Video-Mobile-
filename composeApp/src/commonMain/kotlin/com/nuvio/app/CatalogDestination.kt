@@ -38,6 +38,18 @@ internal object CatalogLaunchStore {
 }
 
 internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
+    // Forbidden Video: a Popular Networks tile opens that network's page (its movies and shows).
+    if (meta.id.startsWith("fvnet:")) {
+        val target = com.nuvio.app.features.catalog.CatalogTarget.Addon(
+            manifestUrl = com.nuvio.app.core.fvaccount.ForbiddenAccount.builtInCatalogsUrl,
+            contentType = "movie",
+            catalogId = "fvnet-" + meta.id.removePrefix("fvnet:"),
+            supportsPagination = true,
+        )
+        val launchId = CatalogLaunchStore.put(CatalogLaunch(title = meta.name, subtitle = "", target = target))
+        navigate(CatalogRoute(launchId = launchId, title = meta.name, subtitle = null))
+        return
+    }
     val collection = ServerCatalog.collectionTarget(meta)
     if (collection == null) {
         navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name))
