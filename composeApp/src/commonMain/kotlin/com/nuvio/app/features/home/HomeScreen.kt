@@ -934,8 +934,13 @@ fun HomeScreen(
     val sectionsMap = remember(homeUiState.sections) {
         homeUiState.sections.associateBy(HomeCatalogSection::key)
     }
-    val enabledHomeItems = remember(homeSettingsUiState.items) {
+    val enabledHomeItems = remember(homeSettingsUiState.items, homeUiState.sections) {
+        // Forbidden Video: the website's rows go first, in the order the owner set at
+        // forbiddentv.com/owner/catalogs (Popular Networks, Top 20, services, …); the rest keep their order.
         homeSettingsUiState.items.filter { it.enabled }
+            .withIndex()
+            .sortedWith(compareBy({ siteRowRank(it.value.key) ?: Int.MAX_VALUE }, { it.index }))
+            .map { it.value }
     }
     val keyedEnabledHomeItems = remember(enabledHomeItems) {
         enabledHomeItems.withDuplicateSafeLazyKeys(HomeCatalogSettingsItem::key)
@@ -1191,6 +1196,24 @@ fun HomeScreen(
                 }
 
                 else -> {
+                    // Forbidden Video: Popular Networks sits right under the previews, above Continue Watching.
+                    val isNetworksRow: (com.nuvio.app.core.ui.DuplicateSafeLazyEntry<HomeCatalogSettingsItem>) -> Boolean =
+                        { it.value.key.endsWith(":fv-networks-movie") }
+                    keyedEnabledHomeItems.filter(isNetworksRow).forEach { keyedSettingsItem ->
+                        val section = sectionsMap[keyedSettingsItem.value.key]
+                        if (section != null && section.items.isNotEmpty()) {
+                            item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
+                                HomeCatalogRowSection(
+                                    section = section,
+                                    entries = section.items.take(section.previewLimit()),
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                    sectionPadding = homeSectionPadding,
+                                    onViewAllClick = null,
+                                    onPosterClick = onPosterClick,
+                                )
+                            }
+                        }
+                    }
                     homeContinueWatchingSections(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
@@ -1205,7 +1228,7 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
-                    keyedEnabledHomeItems.forEach { keyedSettingsItem ->
+                    keyedEnabledHomeItems.filterNot(isNetworksRow).forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {
                             val collection = collectionsMap[settingsItem.key]
@@ -1305,6 +1328,11 @@ private fun LazyListScope.homeContinueWatchingSections(
 }
 
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
+
+private fun siteRowRank(key: String): Int? {
+    if (!key.startsWith("com.forbiddenvideo.streaming:")) return null
+    return com.nuvio.app.core.fvaccount.ForbiddenRowLayout.rankOf(key.substringAfterLast(':'))
+}
 
 /** Forbidden Video: kids rows (fvk-*) show many more posters right on Home. */
 private fun HomeCatalogSection.previewLimit(): Int = when {

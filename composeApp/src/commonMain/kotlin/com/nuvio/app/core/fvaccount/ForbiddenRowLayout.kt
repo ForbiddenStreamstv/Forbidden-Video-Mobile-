@@ -22,8 +22,13 @@ object ForbiddenRowLayout {
             val res = ForbiddenAccount.call(HttpMethod.Get, "/catalogs/layout.json", null, auth = false)
             if (res.status !in 200..299) return
             val ids = res.body["rows"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: return
+            val changed = ids != order
             order = ids
             FvStorage.putString(KEY, ids.joinToString(","))
+            // Show the new rows/order right away, not only on the next open.
+            if (changed) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
+            }
         }
     }
 
