@@ -28,7 +28,7 @@ data class HomeCatalogDefinition(
         get() = "$key|$descriptorSignature"
 
     fun titleFor(showCatalogType: Boolean): String =
-        if (showCatalogType) defaultTitle else catalogName
+        if (showCatalogType && !catalogId.startsWith("fv-networks-")) defaultTitle else catalogName
 }
 
 fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> =

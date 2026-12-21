@@ -1203,12 +1203,9 @@ fun HomeScreen(
                         val section = sectionsMap[keyedSettingsItem.value.key]
                         if (section != null && section.items.isNotEmpty()) {
                             item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
-                                HomeCatalogRowSection(
+                                HomeNetworksRow(
                                     section = section,
-                                    entries = section.items.take(section.previewLimit()),
-                                    modifier = Modifier.padding(bottom = 12.dp),
                                     sectionPadding = homeSectionPadding,
-                                    onViewAllClick = null,
                                     onPosterClick = onPosterClick,
                                 )
                             }
@@ -1328,6 +1325,58 @@ private fun LazyListScope.homeContinueWatchingSections(
 }
 
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
+
+/**
+ * Forbidden Video: the Popular Networks row. Tapping a network drops down a menu to pick its
+ * Movies or TV Shows; the pick opens as "fvnet:<network>:<movie|series>" (see openPreview).
+ */
+@Composable
+private fun HomeNetworksRow(
+    section: HomeCatalogSection,
+    sectionPadding: androidx.compose.ui.unit.Dp,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+) {
+    var picked by remember { mutableStateOf<MetaPreview?>(null) }
+    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(bottom = 12.dp)) {
+        HomeCatalogRowSection(
+            section = section,
+            entries = section.items.take(section.previewLimit()),
+            sectionPadding = sectionPadding,
+            onViewAllClick = null,
+            onPosterClick = { picked = it },
+        )
+        com.nuvio.app.core.ui.Menu(
+            expanded = picked != null,
+            onDismissRequest = { picked = null },
+            offset = androidx.compose.ui.unit.DpOffset(sectionPadding, 0.dp),
+        ) {
+            val network = picked
+            if (network != null) {
+                androidx.compose.material3.Text(
+                    text = network.name,
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+                listOf("movie" to "Movies", "series" to "TV Shows").forEach { (type, label) ->
+                    com.nuvio.app.core.ui.MenuItem(
+                        text = label,
+                        onClick = {
+                            picked = null
+                            onPosterClick?.invoke(
+                                network.copy(
+                                    id = "${network.id}:$type",
+                                    type = type,
+                                    name = "${network.name} $label",
+                                )
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
 
 private fun siteRowRank(key: String): Int? {
     if (!key.startsWith("com.forbiddenvideo.streaming:")) return null
