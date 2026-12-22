@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -215,9 +218,13 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
     var busy by remember { mutableStateOf(false) }
 
     var recs by remember { mutableStateOf<List<ForbiddenFriends.Rec>>(emptyList()) }
+    var sentRecs by remember { mutableStateOf<List<ForbiddenFriends.Rec>>(emptyList()) }
     LaunchedEffect(Unit) {
         ForbiddenFriends.list().onSuccess { lists = it }.onFailure { message = it.message; lists = ForbiddenFriends.Lists() }
-        if (onOpenTitle != null) ForbiddenFriends.recommendations().onSuccess { recs = it }
+        if (onOpenTitle != null) {
+            ForbiddenFriends.recommendations().onSuccess { recs = it }
+            ForbiddenFriends.sent().onSuccess { sentRecs = it }
+        }
     }
 
     fun run(block: suspend () -> Result<ForbiddenFriends.Lists>, done: String? = null) {
@@ -256,11 +263,22 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
                         selected = false,
                         onClick = { action = FriendAction.Friend(name) },
                     )
-                    if (onOpenTitle != null) FriendRecommendationRows(fromFriend, onOpenTitle) { rec ->
-                        scope.launch {
-                            ForbiddenFriends.dismiss(rec.rid).onSuccess { recs = recs.filter { it.rid != rec.rid } }
-                                .onFailure { message = it.message }
-                        }
+                    if (onOpenTitle != null) {
+                        FriendRecommendationRows(
+                            recs = fromFriend,
+                            onOpenTitle = onOpenTitle,
+                            onRemove = { rec ->
+                                scope.launch {
+                                    ForbiddenFriends.dismiss(rec.rid).onSuccess { recs = recs.filter { it.rid != rec.rid } }
+                                        .onFailure { message = it.message }
+                                }
+                            },
+                            onReact = { rec, reaction ->
+                                recs = recs.map { if (it.rid == rec.rid) it.copy(reaction = reaction) else it }
+                                scope.launch { ForbiddenFriends.react(rec.rid, reaction).onFailure { message = it.message } }
+                            },
+                        )
+                        SentToFriendRow(sentRecs.filter { it.to.equals(name, ignoreCase = true) }, onOpenTitle)
                     }
                 }
             }
@@ -412,6 +430,7 @@ private fun FriendRecommendationRows(
     recs: List<ForbiddenFriends.Rec>,
     onOpenTitle: (RecommendTarget) -> Unit,
     onRemove: (ForbiddenFriends.Rec) -> Unit,
+    onReact: (ForbiddenFriends.Rec, Int) -> Unit,
 ) {
     if (recs.isEmpty()) {
         Text(
@@ -425,8 +444,118 @@ private fun FriendRecommendationRows(
     val movies = recs.filter { it.type != "series" }
     val shows = recs.filter { it.type == "series" }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-        if (movies.isNotEmpty()) RecRow("Movies", movies, onOpenTitle, onRemove)
-        if (shows.isNotEmpty()) RecRow("TV Shows", shows, onOpenTitle, onRemove)
+        if (movies.isNotEmpty()) RecRow("Movies", movies, onOpenTitle, onRemove, onReact)
+        if (shows.isNotEmpty()) RecRow("TV Shows", shows, onOpenTitle, onRemove, onReact)
+    }
+}
+
+/** Forbidden Video: what you sent this friend, each with the thumbs they gave it. */
+@Composable
+private fun SentToFriendRow(sent: List<ForbiddenFriends.Rec>, onOpenTitle: (RecommendTarget) -> Unit) {
+    if (sent.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        Text("You sent (${sent.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(sent.size) { index ->
+                val rec = sent[index]
+                RecCard(rec, showReactionCaption = true) {
+                    onOpenTitle(RecommendTarget(rec.id, rec.type, rec.name, rec.poster))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReactionIcon(reaction: Int, size: androidx.compose.ui.unit.Dp = 18.dp) {
+    androidx.compose.material3.Icon(
+        imageVector = if (reaction > 0) androidx.compose.material.icons.Icons.Rounded.ThumbUp
+        else androidx.compose.material.icons.Icons.Rounded.ThumbDown,
+        contentDescription = if (reaction > 0) "Liked" else "Disliked",
+        tint = if (reaction > 0) Color(0xFF8BFF4A) else Color(0xFFFF6B6B),
+        modifier = Modifier.size(size),
+    )
+}
+
+@Composable
+private fun RecCard(rec: ForbiddenFriends.Rec, showReactionCaption: Boolean = false, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (rec.poster != null) {
+                coil3.compose.AsyncImage(
+                    model = rec.poster,
+                    contentDescription = rec.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(rec.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+            }
+            if (rec.reaction != 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(28.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color.Black.copy(alpha = 0.75f)),
+                    contentAlignment = Alignment.Center,
+                ) { ReactionIcon(rec.reaction, 16.dp) }
+            }
+        }
+        Text(
+            rec.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (showReactionCaption) {
+            Text(
+                when {
+                    rec.reaction > 0 -> "Liked"
+                    rec.reaction < 0 -> "Disliked"
+                    else -> "No answer yet"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    rec.reaction > 0 -> Color(0xFF8BFF4A)
+                    rec.reaction < 0 -> Color(0xFFFF6B6B)
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            rec.note?.let {
+                Text(
+                    "“$it”",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF8BFF4A),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
@@ -437,6 +566,7 @@ private fun RecRow(
     list: List<ForbiddenFriends.Rec>,
     onOpenTitle: (RecommendTarget) -> Unit,
     onRemove: (ForbiddenFriends.Rec) -> Unit,
+    onReact: (ForbiddenFriends.Rec, Int) -> Unit,
 ) {
     var removeTarget by remember { mutableStateOf<ForbiddenFriends.Rec?>(null) }
     removeTarget?.let { rec ->
@@ -445,6 +575,39 @@ private fun RecRow(
             title = rec.name,
             message = rec.note?.let { "${rec.from}: “$it”" } ?: "Recommended by ${rec.from}",
         ) {
+            // Thumbs up / thumbs down: your friend sees which one you picked. Tap it again to clear.
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf(1 to "Like", -1 to "Dislike").forEach { (value, label) ->
+                    val picked = rec.reaction == value
+                    val accent = if (value > 0) Color(0xFF8BFF4A) else Color(0xFFFF6B6B)
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(if (picked) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                            .border(
+                                width = if (picked) 2.dp else 0.dp,
+                                color = if (picked) accent else Color.Transparent,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            )
+                            .clickable {
+                                val next = if (picked) 0 else value
+                                onReact(rec, next)
+                                removeTarget = rec.copy(reaction = next)
+                            }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ReactionIcon(value)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    }
+                }
+            }
             DialogButtons {
                 DialogButton("Remove from list", { onRemove(rec); removeTarget = null }, style = DialogButtonStyle.Destructive)
                 DialogButton("Play", {
@@ -458,55 +621,8 @@ private fun RecRow(
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list.size) { index ->
             val rec = list[index]
-            Column(
-                modifier = Modifier
-                    .width(104.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    // Forbidden Video: tap -> pop-up with Play / Delete (no hold menu).
-                    .clickable { removeTarget = rec },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(2f / 3f)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (rec.poster != null) {
-                        coil3.compose.AsyncImage(
-                            model = rec.poster,
-                            contentDescription = rec.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Text(rec.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
-                    }
-                }
-                Text(
-                    rec.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                rec.note?.let {
-                    Text(
-                        "“$it”",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF8BFF4A),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            // Forbidden Video: tap -> pop-up with Like / Dislike / Play / Remove.
+            RecCard(rec) { removeTarget = rec }
         }
     }
 }

@@ -35,9 +35,25 @@ object ForbiddenFriends {
         val poster: String?,
         val note: String?,
         val at: Long,
+        /** Thumbs on it: 1 = liked, -1 = disliked, 0 = none yet. Friends see the thumbs you give. */
+        val reaction: Int = 0,
+        /** For titles you sent: who you sent it to (username). */
+        val to: String = "",
     )
 
-    suspend fun recommendations(): Result<List<Rec>> = call(HttpMethod.Get, "/api/recommendations", null).map { body ->
+    /** What you sent to friends, with the thumbs they gave. */
+    suspend fun sent(): Result<List<Rec>> = call(HttpMethod.Get, "/api/recommendations/sent", null).map { parseRecs(it) }
+
+    /** Give a recommendation you got a thumbs up (1), thumbs down (-1) or clear it (0). */
+    suspend fun react(rid: Long, reaction: Int): Result<Unit> =
+        call(
+            HttpMethod.Post, "/api/recommendations/react",
+            JsonObject(mapOf("rid" to JsonPrimitive(rid), "reaction" to JsonPrimitive(reaction))),
+        ).map { }
+
+    suspend fun recommendations(): Result<List<Rec>> = call(HttpMethod.Get, "/api/recommendations", null).map { parseRecs(it) }
+
+    private fun parseRecs(body: JsonObject): List<Rec> =
         (body["items"] as? JsonArray).orEmpty().mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
             fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
@@ -51,9 +67,10 @@ object ForbiddenFriends {
                 poster = str("poster")?.takeIf { it.startsWith("http") },
                 note = str("note")?.takeIf(String::isNotBlank),
                 at = str("at")?.toLongOrNull() ?: 0L,
+                reaction = (str("reaction")?.toIntOrNull() ?: 0).coerceIn(-1, 1),
+                to = str("to").orEmpty(),
             )
         }
-    }
 
     /** Take one recommendation off your Friends page. */
     suspend fun dismiss(rid: Long): Result<Unit> =
