@@ -24,7 +24,11 @@ import com.nuvio.app.core.fvaccount.FvStorage
  * opened on this phone; shown as a bubble on the Friends tab in the bottom bar.
  */
 object FriendsBadge {
-    private const val KEY_LAST_SEEN = "friends_recs_seen_at"
+    private const val KEY_LAST_SEEN_BASE = "friends_recs_seen_at"
+    // Each adult profile has its own friends, so its own "seen" time (main profile keeps the old key).
+    private val KEY_LAST_SEEN: String
+        get() = com.nuvio.app.core.fvaccount.ForbiddenFriends.activeProfileId()
+            .let { if (it <= 1) KEY_LAST_SEEN_BASE else "${KEY_LAST_SEEN_BASE}_p$it" }
 
     var count by mutableIntStateOf(0)
         private set

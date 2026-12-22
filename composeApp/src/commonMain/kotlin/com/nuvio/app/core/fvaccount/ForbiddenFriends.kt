@@ -21,6 +21,10 @@ object ForbiddenFriends {
         val outgoing: List<String> = emptyList(),
         /** username -> the name you gave that friend (only you see it). */
         val nicknames: Map<String, String> = emptyMap(),
+        /** This profile's friends name (the account username on the main profile). */
+        val me: String = "",
+        /** A non-main profile that hasn't chosen its friends name yet. */
+        val needsName: Boolean = false,
     ) {
         fun displayName(username: String): String = nicknames[username] ?: username
     }
@@ -88,7 +92,11 @@ object ForbiddenFriends {
     fun isAvailable(): Boolean = !ForbiddenAccount.token.isNullOrBlank() && ForbiddenKids.activeAge() == null
 
     private suspend fun call(method: HttpMethod, path: String, body: JsonObject?): Result<JsonObject> = runCatching {
-        val res = ForbiddenAccount.call(method, path, body?.toString())
+        // Each adult profile has its own friends: every call says which profile is asking.
+        val res = ForbiddenAccount.call(
+            method, path, body?.toString(),
+            headers = mapOf("X-FV-Profile" to activeProfileId().toString()),
+        )
         if (res.status !in 200..299) {
             val msg = (res.body["error"] as? JsonPrimitive)?.contentOrNull
             error(msg ?: if (res.status == 401) "Please sign in again." else "Couldn't reach Forbidden Video. Try again.")
@@ -110,8 +118,21 @@ object ForbiddenFriends {
             val n = (o["nickname"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             u to n
         }.toMap()
-        return Lists(names("friends"), names("incoming"), names("outgoing"), nick)
+        return Lists(
+            names("friends"), names("incoming"), names("outgoing"), nick,
+            me = (this["me"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+            needsName = (this["needsName"] as? JsonPrimitive)?.contentOrNull == "true",
+        )
     }
+
+    fun activeProfileId(): Int = runCatching { com.nuvio.app.features.profiles.ProfileRepository.activeProfileId }.getOrDefault(1)
+
+    fun isMainProfile(): Boolean = activeProfileId() <= 1
+
+    /** A non-main profile picks the name its friends add it by. */
+    suspend fun setHandle(name: String): Result<String> =
+        call(HttpMethod.Post, "/api/friends/handle", obj("name" to name.trim()))
+            .map { (it["me"] as? JsonPrimitive)?.contentOrNull.orEmpty() }
 
     private fun obj(vararg pairs: Pair<String, Any?>): JsonObject = JsonObject(
         pairs.mapNotNull { (k, v) ->

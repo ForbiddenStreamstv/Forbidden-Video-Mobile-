@@ -155,6 +155,7 @@ private sealed interface FriendAction {
     data class Outgoing(val name: String) : FriendAction
     data class Friend(val name: String) : FriendAction
     data class Rename(val name: String) : FriendAction
+    data object ChooseName : FriendAction
 }
 
 /** Forbidden Video: Friends as a dialog (from Settings). */
@@ -241,7 +242,26 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
     val current = lists ?: ForbiddenFriends.Lists()
     androidx.compose.foundation.layout.Box {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DialogButton("Add a friend", { action = FriendAction.Add }, style = DialogButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
+            // Forbidden Video: each adult profile has its own friends; a non-main profile first
+            // chooses the name its friends add it by.
+            if (current.needsName) {
+                Text(
+                    "This profile has its own friends. Pick the name friends add you by.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                DialogButton("Choose your friends name", { action = FriendAction.ChooseName }, style = DialogButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
+            } else {
+                DialogButton("Add a friend", { action = FriendAction.Add }, style = DialogButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
+                if (current.me.isNotBlank()) {
+                    val main = ForbiddenFriends.isMainProfile()
+                    DialogOption(
+                        text = "Your friends name: ${current.me}",
+                        description = if (main) "Friends add this profile by your account username" else "Friends add this profile by this name. Tap to change it.",
+                        selected = false,
+                        onClick = { if (!main) action = FriendAction.ChooseName },
+                    )
+                }
+            }
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (lists == null) Text("Loading…")
             if (current.incoming.isNotEmpty()) {
@@ -352,6 +372,42 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
                 DialogButton("Remove friend", { run({ ForbiddenFriends.remove(a.name) }, "Removed ${current.displayName(a.name)}") }, style = DialogButtonStyle.Destructive, loading = busy)
             }
         }
+        FriendAction.ChooseName -> {
+            var name by remember { mutableStateOf(current.me.takeIf { !current.needsName }.orEmpty()) }
+            fun save() {
+                if (name.isBlank() || busy) return
+                busy = true
+                scope.launch {
+                    ForbiddenFriends.setHandle(name)
+                        .onSuccess {
+                            message = "Your friends name is $it"
+                            ForbiddenFriends.list().onSuccess { l -> lists = l }
+                        }
+                        .onFailure { message = it.message }
+                    busy = false
+                    action = null
+                }
+            }
+            DialogSurface(
+                onDismissRequest = { action = null },
+                title = "Your friends name",
+                message = "Friends add this profile by this name. 3–32 letters, numbers, dots, dashes or underscores.",
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(32) },
+                    placeholder = { Text("Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                )
+                DialogButtons {
+                    DialogButton("Cancel", { action = null })
+                    DialogButton("Save", { save() }, style = DialogButtonStyle.Primary, loading = busy)
+                }
+            }
+        }
         is FriendAction.Rename -> {
             var nickname by remember(a.name) { mutableStateOf(current.nicknames[a.name].orEmpty()) }
             DialogSurface(
@@ -378,6 +434,8 @@ private fun FriendsBody(onOpenTitle: ((RecommendTarget) -> Unit)? = null) {
 }
 
 private const val SEEN_KEY = "friends_seen_requests"
+// Each adult profile has its own friends, so its own "shown" list (main profile keeps the old key).
+private fun seenRequestsKey(): String = ForbiddenFriends.activeProfileId().let { if (it <= 1) SEEN_KEY else "${SEEN_KEY}_p$it" }
 
 /**
  * Forbidden Video: when the app opens (or the profile changes), a pop-up for each friend request
@@ -394,14 +452,14 @@ fun FriendRequestPopup(profileKey: Any?, onOpenFriends: () -> Unit) {
         kotlinx.coroutines.delay(2500)
         if (!ForbiddenFriends.isAvailable()) return@LaunchedEffect
         val incoming = ForbiddenFriends.list().getOrNull()?.incoming.orEmpty()
-        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(SEEN_KEY).orEmpty().split('\n').toSet()
+        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(seenRequestsKey()).orEmpty().split('\n').toSet()
         queue = incoming.filter { it !in seen }
     }
 
     val name = queue.firstOrNull() ?: return
     fun next() {
-        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(SEEN_KEY).orEmpty().split('\n').filter(String::isNotBlank)
-        com.nuvio.app.core.fvaccount.FvStorage.putString(SEEN_KEY, (seen + name).distinct().takeLast(300).joinToString("\n"))
+        val seen = com.nuvio.app.core.fvaccount.FvStorage.getString(seenRequestsKey()).orEmpty().split('\n').filter(String::isNotBlank)
+        com.nuvio.app.core.fvaccount.FvStorage.putString(seenRequestsKey(), (seen + name).distinct().takeLast(300).joinToString("\n"))
         queue = queue.drop(1)
     }
     DialogSurface(

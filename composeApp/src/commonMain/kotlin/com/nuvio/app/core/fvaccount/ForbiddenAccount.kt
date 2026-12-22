@@ -83,10 +83,17 @@ object ForbiddenAccount {
         "https://opensubtitles-v3.strem.io/manifest.json",
     )
 
-    internal suspend fun call(method: HttpMethod, path: String, body: String?, auth: Boolean = true): Response {
+    internal suspend fun call(
+        method: HttpMethod,
+        path: String,
+        body: String?,
+        auth: Boolean = true,
+        headers: Map<String, String> = emptyMap(),
+    ): Response {
         val response = http.request(SITE + path) {
             this.method = method
             header("Accept", "application/json")
+            headers.forEach { (k, v) -> header(k, v) }
             if (auth) token?.let { header("Authorization", "Bearer $it") }
             if (body != null) {
                 contentType(ContentType.Application.Json)
