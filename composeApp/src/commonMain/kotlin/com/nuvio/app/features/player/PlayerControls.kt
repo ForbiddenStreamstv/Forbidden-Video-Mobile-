@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Forward10
@@ -107,6 +108,7 @@ internal fun PlayerControlsShell(
     showPlaybackControls: Boolean = true,
     onLockToggle: () -> Unit,
     onBack: () -> Unit,
+    onScreenShareClick: (() -> Unit)? = null,
     onPartyClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
     onTogglePlayback: () -> Unit,
@@ -151,6 +153,7 @@ internal fun PlayerControlsShell(
             onInteraction = onInteraction,
             onBack = onBack,
             onLockToggle = onLockToggle,
+            onScreenShareClick = onScreenShareClick,
             onPartyClick = onPartyClick,
             partyActive = partyActive,
             onNextEpisodeClick = onNextEpisodeClick,
@@ -241,6 +244,7 @@ internal fun PlayerControlsShell(
                     onLockToggle = onLockToggle,
                     onVideoSettingsClick = onVideoSettingsClick,
                     onOpenInExternalPlayer = onOpenInExternalPlayer,
+                    onScreenShareClick = onScreenShareClick,
                     onPartyClick = onPartyClick,
                     partyActive = partyActive,
                     onBack = onBack,
@@ -260,6 +264,7 @@ internal fun PlayerControlsShell(
                         isLocked = isLocked,
                         onLockToggle = onLockToggle,
                         onBack = onBack,
+                        onScreenShareClick = onScreenShareClick,
                         onPartyClick = onPartyClick,
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
@@ -403,6 +408,7 @@ private fun PlayerHeader(
     onLockToggle: () -> Unit,
     onVideoSettingsClick: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
+    onScreenShareClick: (() -> Unit)?,
     onPartyClick: (() -> Unit)?,
     partyActive: Boolean,
     onBack: () -> Unit,
@@ -512,6 +518,15 @@ private fun PlayerHeader(
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
                             onClick = onOpenInExternalPlayer,
+                        )
+                    }
+                    if (onScreenShareClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Cast,
+                            contentDescription = stringResource(Res.string.screen_share_title),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onScreenShareClick,
                         )
                     }
                     if (onPartyClick != null) {

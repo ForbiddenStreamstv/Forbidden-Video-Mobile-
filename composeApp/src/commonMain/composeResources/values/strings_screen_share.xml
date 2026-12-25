@@ -1,0 +1,8 @@
+<resources>
+    <string name="screen_share_title">Share screen to TV</string>
+    <string name="screen_share_description">Show this phone’s screen on a Google TV, Chromecast or other TV</string>
+    <string name="screen_share_choose_tv">Which TV are you using?</string>
+    <string name="screen_share_google">Google TV or Chromecast (Google Home)</string>
+    <string name="screen_share_samsung">Samsung or other TV (Smart View)</string>
+    <string name="screen_share_unavailable">This phone doesn’t have a screen sharing menu</string>
+</resources>

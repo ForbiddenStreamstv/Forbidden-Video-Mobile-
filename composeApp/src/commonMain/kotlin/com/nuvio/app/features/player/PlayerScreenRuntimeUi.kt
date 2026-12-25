@@ -374,6 +374,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val partyActive = partyState.party != null
     val playerBadges = rememberPlayerBadges()
+    val openScreenShare = rememberScreenShareLauncher()
     LaunchedEffect(folded) {
         if (folded) {
             controlsVisible = true
@@ -417,6 +418,15 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onBack = {
                 flushWatchProgress()
                 args.onBack()
+            },
+            onScreenShareClick = if (openScreenShare != null) {
+                {
+                    // Wait on the current scene while the TV is being picked.
+                    setPlaybackPlaying(false)
+                    openScreenShare()
+                }
+            } else {
+                null
             },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }

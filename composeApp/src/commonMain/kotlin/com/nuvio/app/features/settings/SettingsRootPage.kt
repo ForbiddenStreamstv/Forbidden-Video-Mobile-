@@ -6,8 +6,10 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.player.rememberScreenShareLauncher
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -86,6 +88,17 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onPageClick = onPageClick,
                         )
+                        val openScreenShare = rememberScreenShareLauncher()
+                        if (openScreenShare != null) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = stringResource(Res.string.screen_share_title),
+                                description = stringResource(Res.string.screen_share_description),
+                                icon = Icons.Rounded.Cast,
+                                isTablet = isTablet,
+                                onClick = openScreenShare,
+                            )
+                        }
                     }
                     SettingsCategory.Services -> {
                         SettingsPageRow(

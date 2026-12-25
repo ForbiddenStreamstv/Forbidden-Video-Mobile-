@@ -12,6 +12,11 @@
         android:name="android.hardware.wifi"
         android:required="false" />
 
+    <!-- Lets "Share screen to TV" find Google Home. -->
+    <queries>
+        <package android:name="com.google.android.apps.chromecast.app" />
+    </queries>
+
     <application
         android:name="com.nuvio.app.NuvioApplication"
         android:allowBackup="false"
