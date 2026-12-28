@@ -48,6 +48,25 @@ internal fun PlaybackSubtitleSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                // Forbidden Video: one switch for subtitles on every video. On = the subtitle language
+                // below is picked automatically (device language by default); off = no subtitles unless
+                // turned on in the player.
+                val autoOn = settings.preferredSubtitleLanguage != SubtitleLanguageOption.NONE &&
+                    settings.preferredSubtitleLanguage != SubtitleLanguageOption.FORCED
+                SettingsSwitchRow(
+                    title = "Turn on subtitles automatically",
+                    description = if (autoOn) "Every video starts with subtitles in your subtitle language."
+                    else "Videos start without subtitles. Turn this on to always play them.",
+                    checked = autoOn,
+                    enabled = !settings.externalPlayerEnabled || settings.externalPlayerForwardSubtitles,
+                    isTablet = isTablet,
+                    onCheckedChange = { on ->
+                        PlayerSettingsRepository.setPreferredSubtitleLanguage(
+                            if (on) SubtitleLanguageOption.DEVICE else SubtitleLanguageOption.NONE,
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_preferred_subtitle_language),
                     description = when (settings.preferredSubtitleLanguage) {
