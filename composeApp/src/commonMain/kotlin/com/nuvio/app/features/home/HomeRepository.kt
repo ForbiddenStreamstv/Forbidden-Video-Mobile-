@@ -512,7 +512,8 @@ object HomeRepository {
 private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
-private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
+// Forbidden Video: 8 rows load at a time (was 4) so Home fills faster.
+private const val HOME_CATALOG_FETCH_BATCH_SIZE = 8
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val KIDS_ROW_FETCH_LIMIT = 60
 
@@ -564,6 +565,10 @@ private fun HomeCatalogDefinition.isLoadedForActiveProfile(): Boolean {
     return if (com.nuvio.app.core.fvaccount.ForbiddenKids.activeAge() != null) {
         site && catalogId.startsWith("fvk-")
     } else {
+        // Speed: of the website's lists, only load the ones that are Home rows (the owner's order).
+        // Before, all 30+ website lists (up to 300 titles each) loaded just for the previews on top.
+        val order = com.nuvio.app.core.fvaccount.ForbiddenRowLayout.order
+        if (site && order != null && catalogId !in order) return false
         !catalogId.startsWith("fvk-") && !isDebridCloudRow()
     }
 }
