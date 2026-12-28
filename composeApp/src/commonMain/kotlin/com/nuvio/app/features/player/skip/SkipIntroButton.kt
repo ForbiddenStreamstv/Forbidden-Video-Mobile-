@@ -94,7 +94,7 @@ fun SkipIntroButton(
             progress.animateTo(
                 1f,
                 animationSpec = tween(
-                    durationMillis = ((1f - progress.value) * 10000).toInt().coerceAtLeast(1),
+                    durationMillis = ((1f - progress.value) * 30000).toInt().coerceAtLeast(1), // Forbidden Video: 30 s (was 10)
                     easing = LinearEasing,
                 ),
             )
